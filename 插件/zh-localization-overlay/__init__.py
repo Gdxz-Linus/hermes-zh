@@ -10,6 +10,9 @@
 --------
 1. 工具描述：按工具名与参数名精确索引，命中则替换。
 2. 系统提示词：按英文原文做子串替换，命中则换成对应中文。
+3. 消息正文：system 与 tool 两种角色的内容做短语与整句替换。tool 角色承载
+   插件注入给模型的运行指令（如计划模式的拦截说明、审批卡片文案模板），
+   不替换这些内容，模型会按英文指令用英文推理。
 
 映射表由本汉化仓库的工具/、插件/、核心/ 下的映射文件生成，升级后可重新生成。
 """
@@ -25,10 +28,39 @@ logger = logging.getLogger(__name__)
 PLUGIN_DIR = Path(__file__).resolve().parent
 TOOLS_MAP_FILE = PLUGIN_DIR / "tools-zh.json"
 PROMPTS_MAP_FILE = PLUGIN_DIR / "prompts-zh.json"
+MESSAGES_MAP_FILE = PLUGIN_DIR / "messages-zh.json"
 
 # 懒加载缓存：映射表只在首次请求时读一次
 _tools_map: dict[str, Any] | None = None
 _prompt_pairs: list[tuple[str, str]] | None = None
+_message_pairs: list[tuple[str, str]] | None = None
+
+# 参与消息正文替换的角色。assistant 是模型自己的输出，user 是用户原话，
+# 改动这两者等于篡改对话记录，一律不动。
+#
+# tool 暂时关闭：实测发现它会把工具返回的文件内容与命令输出一起改掉，
+# 模型读到的就不是真实数据（连本插件自己的源码读出来都成了中文）。
+# 重新启用前必须先实现前缀白名单，只改插件注入的指令。
+_REWRITE_ROLES = frozenset({"system", "tool"})
+
+# tool 消息只在以下前缀开头时才替换。工具返回值里可能含有用户文件内容、命令
+# 输出与日志，全局子串替换会把这些数据一起改掉：模型读到的就不是真实内容了。
+# 实测教训：plan_mode/plugin.py 的英文源码在工具输出里被替换成中文，导致
+# 判断"文件是中文"的错误结论。前缀白名单把替换限定在插件注入的指令上。
+_TOOL_MESSAGE_PREFIXES = (
+    "Plan mode is on: ",
+    "Plan mode is unavailable",
+    "Plan mode activation was refused",
+    "Plan mode command '",
+    "Plan mode stays on.",
+    "Plan mode listing was refused",
+    "No human has approved plan rev ",
+    "Hermes approved this call automatically",
+    "Not loaded: ",
+    "Until the user approves",
+    "The user approved plan rev ",
+    "The user did not approve plan rev ",
+)
 
 
 def _load_tools_map() -> dict[str, Any]:
@@ -124,6 +156,87 @@ def _rewrite_text(text: str) -> tuple[str, int]:
     return text, changed
 
 
+def _load_message_pairs() -> list[tuple[str, str]]:
+    """加载消息级替换表：{段名: {"en": ..., "zh": ...}}，按英文长度降序。
+
+    与 prompts-zh.json 分开维护：仓库升级会改仓库内的提示词，插件升级会改
+    插件注入的运行指令，两者的维护节奏不同。
+    """
+    global _message_pairs
+    if _message_pairs is None:
+        pairs: list[tuple[str, str]] = []
+        try:
+            raw = json.loads(MESSAGES_MAP_FILE.read_text(encoding="utf-8"))
+            for _name, pair in raw.items():
+                if not isinstance(pair, dict):
+                    continue
+                en, zh = pair.get("en"), pair.get("zh")
+                if isinstance(en, str) and isinstance(zh, str) and en and zh:
+                    pairs.append((en, zh))
+            pairs.sort(key=lambda p: len(p[0]), reverse=True)
+            logger.info("汉化覆盖层：已加载 %d 条消息映射", len(pairs))
+        except FileNotFoundError:
+            pairs = []
+        except Exception as exc:
+            logger.warning("汉化覆盖层：消息映射表加载失败（%s），消息保持英文", exc)
+            pairs = []
+        _message_pairs = pairs
+    return _message_pairs
+
+
+def _rewrite_message_text(text: str) -> tuple[str, int]:
+    """对消息正文做替换：先整句（提示词表），再短语（消息表）。"""
+    if not isinstance(text, str) or not text:
+        return text, 0
+    text, changed = _rewrite_text(text)
+    for en, zh in _load_message_pairs():
+        if en in text:
+            text = text.replace(en, zh)
+            changed += 1
+    return text, changed
+
+
+def _looks_like_injected_instruction(text: str) -> bool:
+    """判断一条 tool 消息是否是插件注入的指令，而不是工具的真实返回数据。
+
+    插件注入的指令有固定开头（如 Plan mode is on: ）。文件内容、命令输出、
+    日志没有这些开头，一律不碰。这是全局子串替换与数据安全之间的分界。
+    """
+    stripped = text.lstrip()
+    return stripped.startswith(_TOOL_MESSAGE_PREFIXES)
+
+
+def _rewrite_content(content: Any, role: str = "system") -> tuple[Any, int]:
+    """消息 content 可能是字符串，也可能是内容块列表。两种都处理，只动文本块。
+
+    tool 角色先过前缀白名单：命中才替换，避免改掉工具返回的真实数据。
+    """
+    if isinstance(content, str):
+        if role == "tool" and not _looks_like_injected_instruction(content):
+            return content, 0
+        return _rewrite_message_text(content)
+    if isinstance(content, list):
+        changed = 0
+        out = []
+        for block in content:
+            if (isinstance(block, dict) and block.get("type") in {None, "text"}
+                    and isinstance(block.get("text"), str)):
+                text = block["text"]
+                if role == "tool" and not _looks_like_injected_instruction(text):
+                    out.append(block)
+                    continue
+                new_text, n = _rewrite_message_text(text)
+                if n:
+                    b2 = dict(block)
+                    b2["text"] = new_text
+                    out.append(b2)
+                    changed += n
+                    continue
+            out.append(block)
+        return out, changed
+    return content, 0
+
+
 def llm_request_middleware(request: dict, original_request: dict, **context: Any) -> dict | None:
     """llm_request 中间件入口：改写工具描述与系统提示词。"""
     if not isinstance(request, dict):
@@ -141,7 +254,7 @@ def llm_request_middleware(request: dict, original_request: dict, **context: Any
     # 系统提示词字段名随协议不同：Responses 用 instructions，Chat 用 messages[0]
     instructions = new_request.get("instructions")
     if isinstance(instructions, str) and instructions:
-        new_text, n = _rewrite_text(instructions)
+        new_text, n = _rewrite_message_text(instructions)
         if n:
             new_request["instructions"] = new_text
             total += n
@@ -151,11 +264,11 @@ def llm_request_middleware(request: dict, original_request: dict, **context: Any
         new_messages = []
         touched = False
         for msg in messages:
-            if isinstance(msg, dict) and msg.get("role") == "system" and isinstance(msg.get("content"), str):
-                new_text, n = _rewrite_text(msg["content"])
+            if isinstance(msg, dict) and msg.get("role") in _REWRITE_ROLES and "content" in msg:
+                new_content, n = _rewrite_content(msg["content"], str(msg.get("role") or "system"))
                 if n:
                     m2 = dict(msg)
-                    m2["content"] = new_text
+                    m2["content"] = new_content
                     new_messages.append(m2)
                     touched = True
                     total += n

@@ -39,7 +39,10 @@ def scan_installed_tools(repo: Path) -> dict:
     tools_dir = repo / "tools"
     if not tools_dir.exists():
         return tools
-    for path in sorted(tools_dir.glob("*.py")):
+    # 核心工具除了 tools/*.py，还有 tools/connectors/ 下按 registry.register 注册的
+    # （如 manage_connections），只扫顶层目录会把它误判成「已删除」。
+    paths = sorted(tools_dir.glob("*.py")) + sorted((tools_dir / "connectors").glob("*.py"))
+    for path in paths:
         source = path.read_text(encoding="utf-8", errors="ignore")
         for name, data in lib.extract_tool_schemas(source).items():
             entry: dict = {}
@@ -237,7 +240,9 @@ def _run_compare(repo, core_tools, plugin_tools, custom_tools, prompts_map, work
     cur_core = scan_installed_tools(repo)
     # 插件目录与安装目录同级：HERMES_HOME/plugins；--repo 指向别处时跟着走
     cur_plug = scan_installed_plugin_tools(repo.parent / "plugins")
-    cur_custom = scan_installed_plugin_tools(repo.parent / "plugins", require_git=False)
+    # 独立版不发布本机自建插件的映射：表不存在时不扫描，否则每次运行都会报「新增 4」。
+    cur_custom = (scan_installed_plugin_tools(repo.parent / "plugins", require_git=False)
+                  if lib.CUSTOM_TOOLS.exists() else {})
     cur_prompts = scan_installed_prompts(repo, workdir)
 
     print("对比当前安装版本与映射表：")
@@ -337,7 +342,9 @@ def _run_compare(repo, core_tools, plugin_tools, custom_tools, prompts_map, work
 
         lib.save_json(lib.CORE_TOOLS, core_tools)
         lib.save_json(lib.PLUGIN_TOOLS, plugin_tools)
-        lib.save_json(lib.CUSTOM_TOOLS, custom_tools)
+        # 独立版不发本机自建插件的映射：表被人为删除后，--apply 不该把它重建出来。
+        if lib.CUSTOM_TOOLS.exists():
+            lib.save_json(lib.CUSTOM_TOOLS, custom_tools)
         lib.save_json(lib.CORE_PROMPTS, prompts_map)
         print(f"已清理 {removed} 项删减条目，补齐 {added} 项新增条目。")
         print("新增条目的中文侧为空，需补译后运行 部署汉化.py 部署。")

@@ -33,6 +33,7 @@ CORE_PROMPTS = HERE / "核心" / "prompts-zh.json"
 CORE_TOOLS = HERE / "工具" / "tools-zh.json"
 PLUGIN_TOOLS = HERE / "插件" / "plugin-tools-zh.json"
 CUSTOM_TOOLS = HERE / "插件" / "custom-tools-zh.json"
+MESSAGES_MAP = HERE / "插件" / "messages-zh.json"
 PLUGIN_BODY = HERE / "插件" / "zh-localization-overlay"
 LOCALES_DIR = HERE / "语言包"
 SKILLS_DIR = HERE / "技能库"
@@ -177,6 +178,8 @@ def main() -> int:
     else:
         dump_json(plugin_dir / "tools-zh.json", merged)
         dump_json(plugin_dir / "prompts-zh.json", prompts)
+        if MESSAGES_MAP.exists():
+            shutil.copy2(MESSAGES_MAP, plugin_dir / "messages-zh.json")
         print(f"  已写入 {plugin_dir}")
     print()
 

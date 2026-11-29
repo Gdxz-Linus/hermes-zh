@@ -42,7 +42,7 @@ jobs:
         run: |
           PROMPTS=$(python3 -c "import json;d=json.load(open('核心/prompts-zh.json',encoding='utf-8'));print(sum(len(v) for v in d.values()))")
           CORE=$(python3 -c "import json;print(len(json.load(open('工具/tools-zh.json',encoding='utf-8'))))")
-          PLUGIN=$(python3 -c "import json;print(len(json.load(open('插件/tools-zh.json',encoding='utf-8'))))")
+          PLUGIN=$(python3 -c "import json;print(len(json.load(open('插件/plugin-tools-zh.json',encoding='utf-8'))))")
           KEYS=$(python3 -c "import glob,re;print(sum(1 for f in glob.glob('语言包/*.yaml') for l in open(f,encoding='utf-8') if re.match(r'^\\s+[A-Za-z_][\\w.]*:\\s+\\S', l)))")
           SKILLS=$(find 技能库 -name SKILL.md | wc -l)
           echo "prompts=$PROMPTS" >> "$GITHUB_OUTPUT"
@@ -81,6 +81,12 @@ jobs:
           body: |
             适配 Hermes Agent **${{ steps.v.outputs.hermes }}**。
 
+            ## 这个包是什么
+
+            - 只含简体中文汉化文本，不含 Hermes 源码、第三方插件代码、配置文件。
+            - 提示词里有少量常量被 Hermes 用来解析会话历史，翻译会导致识别失败，因此保持英文。
+            - 由程序运行时动态生成的英文不做汉化。
+
             ## 汉化范围
 
             | 层面 | 数量 |
@@ -96,5 +102,7 @@ jobs:
             见仓库首页 README 的「怎么装」一节。
 
             映射表未覆盖的内容保持英文，不影响任何功能。
+
+            基于 Hermes Agent 官方内容翻译，遵循上游 MIT 许可。
           draft: false
           prerelease: false

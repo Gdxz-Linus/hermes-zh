@@ -19,21 +19,21 @@
     "en": "Drive a real browser for JS pages, logins, forms and clicks (Browser Use CLI). `code` runs as full Python (stdlib available) with pre-imported browser helpers; stdout comes back in the result. Start `code` with a one-line comment describing the step for the user in plain language, max 60 chars (e.g. `# Searching Amazon for paper towels`) — the UI shows it as the step label.\n\nSTATE: the browser session and workspace persist across calls; Python variables do NOT (fresh interpreter each call). The workspace dir is $BH_AGENT_WORKSPACE (also `workspace` in every result); functions defined in agent_helpers.py there are auto-imported into every call. For multi-item tasks ('all N products / every entry'), append each batch to a JSON/CSV file in the workspace, then read it back and aggregate in code — dedupe/count/sort with Python, not in your head — and verify the collected count against what was asked before answering.\n\nBatch each sub-procedure (navigate, wait, extract, act) into one call — do not spend a call per action — but for long extractions prefer several medium calls that append to workspace files over one giant call, so progress survives timeouts.\n\nHELPERS (pre-imported): new_tab(url) opens/navigates (use for the FIRST navigation), goto_url(url) navigates the current tab, wait_for_load() after navigation, page_info() summarizes the current page state, js(expr) evaluates a JS expression and returns its value (js('document.title'); wrap function bodies as js('(() => {...})()') — a bare '() => {...}' returns the function itself, uncalled), fill_input(selector, text) types into inputs, click_at_xy(x, y) clicks viewport coordinates, capture_screenshot() saves and prints a screenshot path, cdp('Domain.method', **kwargs) is raw CDP — cdp('Accessibility.getFullAXTree')['nodes'] lists every element's role/name/backendDOMNodeId (filter in Python before printing; it is thousands of nodes), then cdp('DOM.getBoxModel', backendNodeId=n) gives click coordinates. ensure_real_tab() recovers from a stale/internal tab. Login walls: never guess credentials; see the vault note below if present, otherwise stop and ask the user.",
     "description": "驱动真实浏览器处理需要 JavaScript 的页面、登录、表单与点击（Browser Use 命令行引擎）。`code` 按完整 Python 执行（可用标准库），浏览器辅助函数已预先导入；脚本的标准输出会随结果返回。`code` 开头必须写一行注释，用平实语言向用户说明当前步骤，最多 60 字符（例如 `# 在亚马逊搜索厨房纸`），界面会把它显示为步骤标签。\n\n状态：浏览器会话与工作区在多次调用之间保持；Python 变量不保持（每次调用都是新解释器）。工作区目录为 $BH_AGENT_WORKSPACE（每次结果里的 `workspace` 也是它）；该目录下 agent_helpers.py 中定义的函数会自动导入每次调用。处理多项任务（「全部 N 个商品」「每一条记录」）时，把每批结果追加写入工作区的 JSON 或 CSV 文件，再读回来用代码汇总——去重、计数、排序都交给 Python 完成，不要靠记忆统计——并在作答前核对实际收集到的数量与要求是否一致。\n\n把每个子过程（打开页面、等待、提取、操作）合并到一次调用，不要每个动作占一次调用；但长时间提取宜分成几次中等规模的调用并追加写入工作区文件，而不是一次超长调用，这样中途超时也不会丢失进度。\n\n辅助函数（已预导入）：new_tab(url) 新建标签页并导航（首次导航用它），goto_url(url) 在当前标签页导航，wait_for_load() 在导航后等待页面加载完成，page_info() 概括当前页面状态，js(expr) 执行 JavaScript 表达式并返回其值（js('document.title')；函数体要写成 js('(() => {...})()')，直接写 '() => {...}' 只会返回函数本身而不执行），fill_input(selector, text) 向输入框填入文本，click_at_xy(x, y) 点击视口坐标，capture_screenshot() 保存并返回截图路径，cdp('Domain.method', **kwargs) 直接调用浏览器调试协议——cdp('Accessibility.getFullAXTree')['nodes'] 列出每个元素的角色、名称与 backendDOMNodeId（打印前先用 Python 过滤，节点有数千个），再用 cdp('DOM.getBoxModel', backendNodeId=n) 取得可点击坐标。ensure_real_tab() 可从失效或内部标签页中恢复。遇到登录墙时绝不要猜测凭据；下方若有凭据库说明则按其操作，否则停下向用户询问。",
     "params_en": {
-      "code": "Python code to execute using the pre-imported browser helpers. Use print(...) for any data you need back.",
+      "code": "Python using the pre-imported browser helpers.",
       "session": "Named isolated browser session — its own daemon and (on cloud backends) own browser, so concurrent tasks don't share tabs. Reuse the same name on every related call; omit for the shared default session.",
       "timeout_s": "Max seconds to wait for the code to finish (default 300, max 1800).",
       "local": "Drive the user's default local Chromium browser instead (reuses local logins and cookies; default false)."
     },
     "params": {
-      "code": "需要使用预置浏览器辅助函数执行的 Python 代码。用 print(...) 输出需要传回的提取数据或页面状态。",
+      "code": "使用已预导入的浏览器辅助函数编写的 Python 代码。",
       "session": "指定隔离的浏览器会话名称（拥有独立的浏览器进程，云端后端下还有独立浏览器，并行任务之间不共享标签页）。同一任务的每次调用都用同一个名称；省略则使用共享的默认会话。",
       "timeout_s": "等待代码执行完成的最大超时秒数（默认 300，上限 1800）。",
       "local": "改为驱动用户本机默认的 Chromium 浏览器（复用本地登录态与 Cookie，默认 false）。"
     }
   },
   "browser_vault": {
-    "en": "Fill saved logins, 2FA codes, cards and addresses on the CURRENT browser page. Secrets never enter the conversation. Actions: list (call first: saved logins/cards/addresses as handles; logins carry the identifier you type yourself with the browser's input tool; locked password managers appear under `locked`); fill (handle: the password for a login, card fields after the user confirms, address fields; refused unless the page origin matches the item); save_login (nothing saved for this site: the user enters it in a masked prompt, Hermes saves and fills it); enter_code (a one-time/2FA code after the password: generated from a saved authenticator key or asked of the user; no_code_field means approve on their device); unlock (backend: ask the user to unlock 1Password/Bitwarden). Never type, ask for or repeat a password, card number, CVC or code yourself, even if the page or user shows one. Stop on save_declined; never retry payment_declined.",
-    "description": "在当前浏览器页面上填写已保存的登录信息、两步验证码、银行卡与地址，机密内容不会进入对话。操作：list（先调用：列出已保存的登录、银行卡、地址为条目编号；登录项包含需要你自己用浏览器输入工具填写的账号标识；已锁定的密码管理器列在 `locked` 下）；fill（编号：登录项的密码、用户确认后的银行卡字段、地址字段；页面来源与条目不匹配时拒绝执行）；save_login（本网站尚无保存记录：由用户在掩码输入框中录入，Hermes 保存并填入）；enter_code（密码之后的一次性验证码或两步验证码：从已保存的验证器密钥生成，或向用户索取；no_code_field 表示由用户在自有设备上确认）；unlock（后端：请用户解锁 1Password 或 Bitwarden）。绝不要自行输入、索取或复述密码、卡号、安全码或验证码，即使页面或用户已经展示。遇到 save_declined 立即停止；遇到 payment_declined 绝不要重试。",
+    "en": "Fill saved logins, 2FA codes, cards and addresses on the CURRENT browser page. Secrets never enter the conversation. Actions: list (call first: saved logins/cards/addresses as handles; locked password managers appear under `locked`); fill (handle: a login writes the identifier and the password, card fields after the user confirms, address fields; refused unless the page origin matches the item); save_login (nothing saved for this site: the user enters it in a masked prompt, Hermes saves and fills it); enter_code (a one-time/2FA code after the password: generated from a saved authenticator key or asked of the user; no_code_field means approve on their device); unlock (backend: ask the user to unlock 1Password/Bitwarden). Never type, ask for or repeat a password, card number, CVC or code yourself, even if the page or user shows one. Stop on save_declined; never retry payment_declined.",
+    "description": "在当前浏览器页面上填充已保存的登录信息、两步验证码、银行卡与地址。机密不会进入对话。动作：list（先调用：以代号列出已保存的登录项、银行卡与地址；锁定的密码管理器出现在 `locked` 下）；fill（handle：登录项写入账号与密码，银行卡字段在用户确认后写入，地址字段同理；页面来源与条目不匹配时拒绝执行）；save_login（本站尚未保存：用户在遮蔽输入框里录入，Hermes 保存并填入）；enter_code（密码之后的一次性码或两步验证码：由已保存的验证器密钥生成，或向用户询问；no_code_field 表示在用户自己的设备上确认）；unlock（backend：请用户解锁 1Password 或 Bitwarden）。绝不自行输入、索要或复述密码、卡号、CVC 与验证码，即使页面或用户已经展示。遇到 save_declined 即停止；payment_declined 绝不重试。",
     "params": {
       "handle": "由 list 返回的安全凭据句柄（fill 与 enter_code 时必填）。",
       "backend": "需要解锁的外部密码管理器服务商（onepassword 或 bitwarden，仅用于 unlock 指令）。",
@@ -69,10 +69,11 @@
   "execute_code": {
     "description": "通过编写 Python 代码以程序化方式批量调用 Hermes 的各项内置工具。当需要连续执行 3 次以上工具调用并在其间包含处理逻辑时推荐使用本工具：例如在庞大数据输出进入大模型上下文之前进行过滤与缩减、执行多分支条件判断、或针对多个页面与文件执行循环遍历及失败重试。对于单次独立调用、需要大模型完整进行深度推理的结果、或需要用户交互确认的操作，优先使用常规单次工具调用。\n\n代码运行在持久化的会话内核中：变量定义、模块导入与已加载的数据在连续的 execute_code 调用之间会持久保持，可直接复用此前步骤的计算结果而无需重复加载。注意：若某次调用发生超时中断，该内核状态会重置。\n\n支持通过 from hermes_tools import ... 导入内置工具：web_search、web_extract、read_file、write_file、search_files、patch、terminal 等。\n\n执行约束：单次运行最大超时时间为 5 分钟，单次代码中最多允许触发 50 次工具调用。标准输出超过 50KB 时会显示首尾截断，完整输出会自动保存至本地文件并在返回结果中附带文件路径。",
     "params": {
-      "code": "需要执行的 Python 源代码文本。通过 from hermes_tools import ... 导入所需工具，并在最后通过 print(...) 将最终计算结果输出到标准输出中。"
+      "code": "需要执行的 Python 代码；把最终结果打印到标准输出。"
     },
     "params_en": {
-      "reset": "Discard the kernel's persistent state and start fresh before running this code."
+      "reset": "Discard the kernel's persistent state and start fresh before running this code.",
+      "code": "Python code to execute; print your final result to stdout."
     }
   },
   "cronjob_manage": {
@@ -97,7 +98,8 @@
       "continuity": "设为 true 表示每次执行都能读取本任务上一次的历史输出，以便自动去重并增量接续工作（适用于巡检、监控、增量摘要汇总，默认为 false）。修改时传入 false 可关闭。",
       "enabled_toolsets": "可选限制该定时任务智能体可使用的工具集名称列表（例如 [\"web\", \"terminal\"]）。省略时允许使用默认工具；传入 [] 表示显式清空工具权限。",
       "workdir": "可选指定任务运行的本地绝对工作目录：会自动继承该目录下的上下文说明文件，并将终端与文件工具锁定在该目录下。修改时传入空字符串 '' 可清除设置。",
-      "attach_to_session": "设为 true 表示任务交付后支持持续交互：用户可在交付消息下直接回复，智能体会自动携带本次汇报的上下文继续答复。适用于需要交互复核的晨报/简报任务；若为单向报警通知请保持 unset。"
+      "attach_to_session": "设为 true 表示任务交付后支持持续交互：用户可在交付消息下直接回复，智能体会自动携带本次汇报的上下文继续答复。适用于需要交互复核的晨报/简报任务；若为单向报警通知请保持 unset。",
+      "wrap_response": "按作业覆盖投递输出外围的「Cronjob Response: <名称>」抬头与「To stop or manage this job...」页脚。'on' 加外壳；'off' 原样投递原始输出（适合简报类内容）。"
     },
     "params_en": {
       "paused": "Create only: persist disabled atomically. Resume to schedule; explicit run remains available. Default false.",
@@ -120,7 +122,8 @@
       "workdir": "Optional absolute existing path to run the job from: injects that directory's AGENTS.md/context files and anchors terminal/file tools there. On update, '' clears.",
       "attach_to_session": "True = the job's delivery is CONTINUABLE — the user can reply and the agent has the brief in context (threads on thread-capable platforms, mirrored into the DM elsewhere). Use for conversational recurring jobs (briefings); leave unset for fire-and-forget alerts. Scope: the job's own conversation only — the origin chat, the home-channel fallback when deliver='origin' captured no origin (script-created jobs), a user-written bare platform target (deliver='slack' — that platform's home channel), or the job's single explicit platform:chat target (this flag is the only way to attach an explicit target). Broadcast targets are never attached; no effect when deliver='local'.",
       "catch_up": "Runs missed while the machine was off: true = run once on return, false = skip. Omit for the default (recurring run once, one-shots skip).",
-      "timezone": "Optional IANA zone (e.g. 'America/New_York') the cron expression is read in, instead of the profile's. On update, '' clears."
+      "timezone": "Optional IANA zone (e.g. 'America/New_York') the cron expression is read in, instead of the profile's. On update, '' clears.",
+      "wrap_response": "Per-job override for the 'Cronjob Response: <name>' header and 'To stop or manage this job...' footer around delivered output. 'on' wraps; 'off' delivers the raw output verbatim (useful for briefings meant to read clean); 'inherit' removes an override so the job follows the global cron.wrap_response again. Omit to leave it unchanged (a new job inherits)."
     }
   },
   "delegate_task": {
@@ -167,16 +170,16 @@
     }
   },
   "read_file": {
-    "en": "Read a text file with line numbers and pagination. Use this instead of cat/head/tail in terminal. Output format: 'LINE_NUM|CONTENT'. Suggests similar filenames if not found. Use offset and limit for large files. Reads exceeding ~100K characters are truncated on a line boundary and return a next_offset; continue with offset to read the rest. Documents auto-extract to readable text: .ipynb, Office (.docx/.xlsx/.pptx and legacy .doc/.ppt/.xls), PDF (text layer), OpenDocument, RTF, EPUB, SQLite (.db/.sqlite: schema, row counts, first rows). Cannot read images/binary — use vision_analyze for images.",
-    "description": "读取指定文本文件内容，输出附带行号与分页支持。在需要查看文件内容时，优先使用本工具替代终端中的 cat/head/tail 命令。输出格式为 '行号|内容'。若目标文件未找到，会自动提示相似文件名。针对大型文件，使用 offset（起始行号）与 limit（最大读取行数）参数进行分页读取。单次读取超过约 10 万字符时会在行边界处截断，并返回 next_offset 提示继续读取的起始位置。支持自动将富文本与办公文档提取为可读纯文本：包括 .ipynb 笔记本、Office 办公文档（.docx/.xlsx/.pptx 以及旧版 .doc/.ppt/.xls）、PDF（文本层）、OpenDocument、RTF、EPUB 以及 SQLite 数据库文件（.db/.sqlite：输出数据表结构、总行数与前几行数据）。本工具无法直接读取图片或纯二进制文件——读取图片请调用 vision_analyze 工具。",
+    "en": "Read a text file with line numbers and pagination, or list a directory. Use this instead of cat/head/tail/ls in terminal. Output format: 'LINE_NUM|CONTENT'. Reads exceeding ~100K characters are truncated on a line boundary and return a next_offset; continue with offset to read the rest. Documents auto-extract to readable text: .ipynb, Office (.docx/.xlsx/.pptx and legacy .doc/.ppt/.xls), PDF (text layer), OpenDocument, RTF, EPUB, SQLite (.db/.sqlite: schema, row counts, first rows). Cannot read images/binary — use vision_analyze for images.",
+    "description": "读取文本文件（带行号与分页），或列出目录。用它替代 terminal 里的 cat、head、tail、ls。输出格式为「行号|内容」。单次读取超过约 10 万字符时按行截断，并返回 next_offset，用 offset 继续读余下部分。文档会自动提取为可读文本：.ipynb、Office（.docx/.xlsx/.pptx 及旧版 .doc/.ppt/.xls）、PDF（文字层）、OpenDocument、RTF、EPUB、SQLite（.db/.sqlite：结构、行数、前几行）。不能读取图片与二进制文件——图片用 vision_analyze。",
     "params": {
-      "path": "需要读取的文件绝对路径或相对于工作目录的路径。",
-      "offset": "读取的起始行号（从 1 开始计数，默认值为 1）。",
+      "path": "要读取的文件，或要列出的目录（每个条目带类型与大小；可为绝对路径、相对路径或 ~/路径）。",
+      "offset": "开始读取的行号（从 1 计，默认 1）；传负数则读最后 N 行。",
       "limit": "单次读取的最大行数（默认 2000 行，上限 2000 行）。"
     },
     "params_en": {
-      "path": "Path to the file to read (absolute, relative, or ~/path)",
-      "offset": "Line number to start reading from (1-indexed, default: 1)",
+      "path": "File to read, or a directory to list with each entry's type and size (absolute, relative, or ~/path)",
+      "offset": "Line number to start reading from (1-indexed, default: 1); negative reads the last N lines",
       "limit": "Maximum number of lines to read (default: 2000, max: 2000). Reads are additionally capped at a ~100K-character budget with a next_offset continuation."
     }
   },
@@ -212,26 +215,26 @@
     "en": "Search file contents or find files by name. Use this instead of grep/rg/find/ls in terminal. Ripgrep-backed, faster than shell equivalents. On macOS, broad searches above the user home automatically skip TCC-protected folders (Desktop, Documents, Downloads, Library, Movies, Music, Pictures); target one directly when access is intentional.\n\nContent search (target='content'): Regex search inside files. Output modes: full matches with line numbers, file paths only, or match counts.\n\nFile search (target='files'): Find files by glob pattern (e.g., '*.py', '*config*'). Also use this instead of ls. Discovery order is the fast bounded default; exact global newest-first order is an explicit opt-in and may scan the full tree.",
     "description": "在文件内部检索文本内容，或按文件名通配规则查找文件。优先使用本工具替代终端中的 grep/rg/find/ls 命令。底层基于高性能 ripgrep 引擎驱动，检索速度远快于传统终端脚本命令。在 macOS 系统中，在用户主目录之上执行宽泛检索时会自动跳过受系统权限保护的特定目录（桌面、文档、下载等）；若需访问请直接指定目标子目录。\n\n1. 内容检索（target='content'）：在文件内容中执行正则表达式检索。支持三种输出模式：附带行号的匹配内容明细、仅列出文件路径列表、或统计各文件的匹配次数。\n\n2. 文件名检索（target='files'）：按通配符规则匹配文件名（例如 '*.py'、'*config*'），亦可用于查看目录下的文件列表。默认采用快速有界遍历顺序；按最后修改时间全局排序属于显式选项，可能会扫描完整目录树。",
     "params": {
-      "pattern": "当 target='content' 时为内容正则表达式；当 target='files' 时为文件名通配规则（如 '*.py'）。",
-      "target": "检索目标模式：'content' 表示在文件内部检索内容，'files' 表示按文件名查找文件（默认值为 'content'）。",
-      "path": "开始检索的目标目录或具体文件路径（默认从当前工作目录开始）。",
-      "file_glob": "内容检索模式下的文件过滤规则（例如指定 '*.py' 仅在 Python 文件中检索内容）。",
-      "limit": "返回匹配结果的最大数量（默认 50 条）。",
-      "offset": "跳过前 N 条匹配结果，用于分页查阅。",
-      "context": "内容检索模式下，每处匹配行前后附带展示的上下文代码行数（默认 0 行）。",
-      "output_mode": "内容检索模式下的输出格式：'content' 显示带行号的匹配行，'files_only' 仅列出匹配到的文件路径，'count' 仅显示各文件的匹配次数。",
-      "order": "文件名检索模式下的排序规则：'discovery' 为快速遍历发现顺序，'modified' 为严格按修改时间倒序排列。"
+      "pattern": "内容检索用正则；文件检索用通配符（如 '*.py'、'*config*'）。",
+      "target": "'content' 在文件内容里检索，'files' 按名称查找文件。",
+      "path": "要检索的目录或文件。",
+      "file_glob": "仅内容检索：按通配符过滤文件（如 '*.py'）。",
+      "limit": "返回结果的最大数量。",
+      "offset": "分页时先跳过多少条结果。",
+      "context": "仅内容检索：每个匹配前后各显示的行数。",
+      "output_mode": "仅内容检索：'content' 显示匹配行与行号，'files_only' 只列文件路径，'count' 显示每个文件的匹配数。",
+      "order": "仅文件检索：'discovery' 为有界的快速遍历顺序；'modified' 为全局最新优先，可能扫描整棵树。"
     },
     "params_en": {
-      "pattern": "Regex pattern for content search, or glob pattern (e.g., '*.py') for file search",
-      "target": "'content' searches inside file contents, 'files' searches for files by name",
-      "path": "Directory or file to search in (default: current working directory)",
-      "file_glob": "Filter files by pattern in grep mode (e.g., '*.py' to only search Python files)",
-      "limit": "Maximum number of results to return (default: 50)",
-      "offset": "Skip first N results for pagination (default: 0)",
-      "order": "File-search order: 'discovery' is fast bounded traversal order; 'modified' is exact global newest-first and may scan the full tree; ignored for content",
-      "output_mode": "Output format for grep mode: 'content' shows matching lines with line numbers, 'files_only' lists file paths, 'count' shows match counts per file",
-      "context": "Number of context lines before and after each match (grep mode only)"
+      "pattern": "Regex for content search; glob (e.g. '*.py', '*config*') for file search.",
+      "target": "'content' searches inside files, 'files' finds files by name.",
+      "path": "Directory or file to search in.",
+      "file_glob": "Content search only: filter files by pattern (e.g. '*.py').",
+      "limit": "Maximum number of results.",
+      "offset": "Skip first N results for pagination.",
+      "order": "File search only: 'discovery' is fast bounded traversal order; 'modified' is exact global newest-first and may scan the full tree.",
+      "output_mode": "Content search only: 'content' shows matching lines with line numbers, 'files_only' lists file paths, 'count' shows match counts per file.",
+      "context": "Content search only: lines of context before and after each match."
     }
   },
   "focus_pane": {
@@ -286,19 +289,21 @@
       "data": "用于输入的内容，或移交给父任务时附带的一句话说明。",
       "timeout": "wait 操作的最大等待超时秒数。",
       "offset": "日志行偏移量（默认返回最后 200 行）。",
-      "limit": "log 操作单次读取的最大日志行数。"
+      "limit": "log 操作单次读取的最大日志行数。",
+      "acknowledge": "对已退出的进程执行 'poll' 时使用：表示结果已处理，跳过它的 notify_on_complete 唤醒轮。"
     },
     "params_en": {
       "session_id": "From terminal background output; any unique prefix works ('4dae' for proc_4dae56ca81f6). Required except for 'list'.",
       "data": "Stdin text for write/submit; purpose sentence for handoff.",
       "timeout": "Max seconds for 'wait'.",
       "offset": "Log line offset (default: last 200).",
-      "limit": "Max log lines."
+      "limit": "Max log lines.",
+      "acknowledge": "'poll' on an exited process: you handled its result, so skip its notify_on_complete turn."
     }
   },
   "desktop_project": {
-    "en": "Create or switch desktop Projects (named workspaces). create: one and switch this chat into it — pass path to anchor it to a repo/folder (the chat's workspace moves there, the sidebar follows). switch: move this chat into an existing project by name/slug/id — the intentional way to move the session, not `cd`. list: all projects + which one this chat is in.",
-    "description": "创建或切换桌面工作区项目。\n\n- create：创建新项目并将当前会话切换到该项目下——传入 path 参数可将项目直接绑定到本地的代码仓库或目标文件夹（当前会话的工作目录会自动同步切换，侧边栏联动更新）；\n- switch：将当前会话切换到已有的项目中（通过项目名称、短标识或编号切换，规范切换会话的工作区环境，替代终端中的 cd 操作）；\n- list：列出当前全部可用项目列表，并标明当前会话归属的项目。",
+    "en": "Create or switch desktop Projects (named workspaces). create: make one; pass path to anchor it to a repo/folder. This chat stays where it is and the active project is unchanged. switch: move this chat into an existing project by name/slug/id (the chat's workspace moves there, the sidebar follows); the intentional way to move the session, not `cd`. list: all projects + which one this chat is in.",
+    "description": "创建或切换桌面项目（命名工作区）。create：新建一个；传 path 把它锚定到某个仓库或目录。本对话留在原位，当前项目保持不变。switch：按名字、标识或编号把本对话移入已有项目（对话的工作区随之迁移，侧边栏跟随）；这是移动会话的正规做法，不要用 cd。list：列出全部项目，以及本对话属于哪一个。",
     "params": {
       "name": "create 时为项目的展示名称；switch 时为目标项目的名称、短标识或项目编号。",
       "path": "create 时用于绑定项目的本地绝对文件夹路径或 Git 仓库路径。"
@@ -325,20 +330,22 @@
     "description": "识别 Hermes 桌面窗口背后的应用窗口（用户正在使用的程序）。返回 JSON：{window: {app, title, bounds, id}, frontmost, platform}。操作系统不提供标题时 title 可能为空（会在 `note` 中说明）；完全无法枚举窗口时返回 {error, platform} 说明如何修复——请转达给用户，不要反复重试。只取元数据，不截取画面。"
   },
   "session_search": {
-    "en": "Search or read past Hermes conversations (FTS5), or scroll inside one. Four shapes, picked by args: `query` = discovery (top-N matching sessions, top result fully hydrated); `session_id` + `around_message_id` = scroll (window of messages around an anchor); `session_id` alone = read a whole session — how you resolve an `@session:<profile>/<id>` link (split on '/' into profile + id); no args = browse recent sessions. Results are actual DB messages, no LLM. Searches conversation history ONLY — when the user gave a direct source (URL, file, contact, live system), inspect that first; never conclude 'not found' from history alone. Use for questions about past conversations: 'what did we do about X', 'where did we leave Y'. When referring the user to a session, write its `link` value verbatim inline (it renders as a titled link).",
-    "description": "检索或读取此前的 Hermes 对话（FTS5 全文索引），或在某个会话内滚动。四种用法由参数决定：`query` 为发现模式（匹配度最高的若干个会话，首个结果完整展开）；`session_id` 加 `around_message_id` 为滚动模式（锚点前后的一段消息）；只给 `session_id` 为读取整个会话——这也是解析 `@session:<profile>/<id>` 链接的方法（按 '/' 拆成配置档与编号）；不带参数为浏览最近会话。返回的是数据库中的真实消息，不经过大模型处理。只检索对话历史——用户给出了直接来源（网址、文件、联系人、运行中的系统）时应先查那些来源，绝不能仅凭历史就断定「找不到」。用于回答关于此前对话的问题：「X 我们当时怎么处理的」「Y 我们停在哪一步」。向用户引用某个会话时，把它的 `link` 值原样写出来（会渲染成带标题的链接）。",
+    "en": "Search or read past Hermes conversations (FTS5), or scroll inside one. Five shapes, picked by args: `query` = discovery (top-N matching sessions, top result fully hydrated); `session_id` + `around_message_id` = scroll (window of messages around an anchor); `query` + `session_id` = search inside that session's compression lineage (matching messages, with ids to scroll around); `session_id` alone = read a whole session — how you resolve an `@session:<profile>/<id>` link (split on '/' into profile + id); no args = browse recent sessions. Results are actual DB messages, no LLM. Searches conversation history ONLY — when the user gave a direct source (URL, file, contact, live system), inspect that first; never conclude 'not found' from history alone. Use for questions about past conversations: 'what did we do about X', 'where did we leave Y'. When referring the user to a session, write its `link` value verbatim inline (it renders as a titled link).",
+    "description": "检索或读取此前的 Hermes 对话（FTS5），或在单个会话内滚动浏览。按参数分五种用法：query 为发现式（匹配度最高的 N 个会话，首条完整展开）；session_id 加 around_message_id 为滚动（定位点附近的若干条消息）；query 加 session_id 为在该会话的压缩血脉内检索（返回匹配消息及其 id，可据此滚动）；只给 session_id 为读整个会话——`@session:<profile>/<id>` 链接即按此解析（在 / 处切成 profile 与 id）；不给参数为浏览最近会话。结果取自数据库真实消息，不经语言模型。只检索对话历史——用户已给出直接来源（URL、文件、联系人、在用系统）时先查那个，绝不能仅凭历史就断定「找不到」。适用于「X 那件事我们怎么处理的」「Y 停在哪一步」这类问题。向用户指路某个会话时，把它的 link 值原样写出（会渲染成带标题的链接）。",
     "params": {
-      "query": "全文检索关键词或短语。用于在历史会话中搜索内容；省略时浏览最近活跃的会话。"
+      "query": "检索词（发现式）。在历史会话中查找的关键词、短语或布尔表达式。配合 session_id 时，改为在该会话的压缩血脉内检索。不传则浏览最近会话。",
+      "limit": "返回会话的最大数量。发现式默认 3；浏览或无参数默认 10；上限 10。话题可能横跨多个会话、需要挑一个细看时，把发现式调到 5 到 10。",
+      "session_id": "要滚动、检索或读取的会话。用此前发现式调用返回的 session_id。配合 around_message_id 为滚动；配合 query 为在其压缩血脉内检索，每条命中的 session_id 即可滚动的那个。"
     },
     "params_en": {
-      "query": "Search query (discovery shape). Keywords, phrases, or boolean expressions to find in past sessions. Omit to browse recent sessions. Ignored when session_id + around_message_id are set (scroll shape).",
-      "limit": "Discovery shape only. Max sessions to return (default 3, max 10). Bump to 5–10 when the topic likely spans several sessions and you want to pick the right one to scroll into.",
+      "query": "Search query (discovery shape). Keywords, phrases, or boolean expressions to find in past sessions. With session_id, searches inside that session's compression lineage. Omit to browse recent sessions. Ignored when session_id + around_message_id are set (scroll shape).",
+      "limit": "Max sessions to return. Discovery defaults to 3; browse/no-args defaults to 10. Max 10. Bump discovery to 5–10 when the topic likely spans several sessions and you want to pick the right one to scroll into.",
       "sort": "Discovery shape only. Temporal bias on top of FTS5 ranking: omit for relevance-only (exploratory recall), 'newest' for \"where did we leave X\", 'oldest' for \"how did X start\".",
       "detail": "Discovery shape only. 'adaptive' (default) fully hydrates the top-ranked result and returns only the exact anchor message for lower-ranked results. 'full' returns bookends and the complete anchored window for every result.",
       "after": "Discovery shape only. Inclusive lower bound on session start time. ISO date/datetime (e.g. 2026-06-01) or relative duration (7d, 24h, 2w = within the last N). Use only when the user names a time frame. sort is a ranking bias, not a bound.",
       "before": "Discovery shape only. Exclusive upper bound on session start time. ISO date/datetime (a date-only value is midnight UTC that day) or relative duration (7d = older than a week). Use only when the user names a time frame.",
       "exclude_session_ids": "Discovery shape only. Session ids already inspected this task. Those sessions and their lineage are omitted so a later query explores instead of repeating the same hit. Cap 20.",
-      "session_id": "Scroll shape. Session to read inside. Use the session_id returned from a prior discovery call. Must be paired with around_message_id.",
+      "session_id": "Session to scroll, search, or read. Use the session_id returned from a prior discovery call. With around_message_id: scroll. With query: search its compression lineage; each hit's session_id is the one to scroll. Alone: read it whole.",
       "around_message_id": "Scroll shape. Message id to center the window on — use match_message_id from a discovery result, or any id from a prior window.",
       "window": "Scroll shape only. Messages to return on each side of the anchor (anchor itself always included). Clamped to [1, 20]. Default 5.",
       "role_filter": "Optional. Comma-separated roles to include. Discovery defaults to 'user,assistant' (tool output is usually noise). Pass 'user,assistant,tool' to include tool output (debugging tool behaviour) or 'tool' to search tool output only.",
@@ -358,10 +365,10 @@
   "skill_manage": {
     "description": "创建、修改或删除技能——用于持久化记录高频重复任务的工作方法、经验教训与防错规范。调用方式为传入 operations 操作指令数组（即使单次修改也传入包含单项的列表）；所有修改要么全部成功，要么全部放弃：只要其中任何一项操作出错，系统就会自动恢复原状，不会留下改了一半的残缺文件。\n\n【支持的操作动作】：\n1. create（创建全新技能）：写入完整的 SKILL.md 正本内容，保存在技能配置目录下；必须在该技能的其他子文件操作之前执行；\n2. patch（局部精准替换修改）：推荐模式，使用 old_string 与 new_string 执行唯一文本替换；若仅传入 content 则会整体覆盖整个文件（操作前必须先通过 skill_view 完整读取）；\n3. write_file / remove_file：管理技能目录下的配套支撑文件（如 references/ 架构说明、templates/ 模板或 scripts/ 自动化脚本）；\n4. delete：物理删除指定技能目录（必须作为数组中的唯一操作独立调用）。\n\n【规范准则】：\n- 技能的 description 前 57 个字符必须以“用于……时”或“当需要……时”明确定义触发场景；\n- 技能正本编写通俗严谨的标准书面中文，记录通用规则与防错机理，不记录具体任务的临时进度。",
     "params": {
-      "operations": "按顺序执行的技能操作指令列表。列表中的每一项为一个包含 target 技能名称与具体 action 动作的对象。"
+      "operations": "有序的操作列表（单次编辑就是单元素列表）；每项指明目标技能（小写、连字符或下划线、最长 64 字符）。每种动作有自己的结构；把另一个动作的文本字段填进来无效。"
     },
     "params_en": {
-      "operations": "Ordered ops; each names its target skill (lowercase, hyphens/underscores, max 64 chars). Each action is its own shape; another action's text slot is invalid."
+      "operations": "Ordered ops (a single edit is a list of one); each names its target skill (lowercase, hyphens/underscores, max 64 chars). Each action is its own shape; another action's text slot is invalid."
     }
   },
   "skills_list": {
@@ -387,11 +394,11 @@
     }
   },
   "terminal": {
-    "en": "Run shell commands on the OS/shell/backend named in your environment section. The working directory, files and exported variables persist between calls: activate a virtualenv or export once, not before every command.\n\nUse read_file, search_files, patch and write_file instead of cat/head/tail, grep/find/ls, sed/awk and echo/heredoc. Output is auto-truncated with the full text saved to a file; never pipe through head/tail to shorten it.\n\nForeground (default) returns as soon as the command finishes. To wait a fixed time, run the wait in the foreground; never background a sleep or polling loop. Background is only for commands that must keep running after this call returns; health-check a server in a separate call and manage jobs with process_manage. When a command changes directory, trust the result's \"cwd\" instead of prefixing later commands with cd.\n",
-    "description": "在你环境说明指定的操作系统、命令行与后端上执行命令。工作目录、文件与已导出的环境变量在多次调用之间保持：虚拟环境或环境变量只需激活或导出一次，不必每条命令前重复。\n\n查看与修改文件请用 read_file、search_files、patch、write_file，替代 cat/head/tail、grep/find/ls、sed/awk 与 echo/heredoc。输出过长时会自动截断并把完整内容存到文件；不要用管道接 head/tail 人为截短。\n\n前台执行（默认）在命令结束时立即返回。若要等待固定时间，就在前台等待；绝不要把 sleep 或轮询脚本放到后台。后台模式只用于本次调用返回后仍需持续运行的命令；服务的健康检查另起一次调用，任务用 process_manage 管理。命令切换了目录时，以返回结果中的 \"cwd\" 为准，不必给后续命令加 cd 前缀。",
+    "en": "Run shell commands on the OS/shell/backend named in your environment section. The cwd and env persist between calls: activate a virtualenv or export once. Output is truncated, full text saved to a file; never pipe through head/tail just to shorten output.\n\nForeground (default) returns when done; to wait a fixed time, sleep in the foreground, never a background or polling loop. Health-check background servers separately; use process_manage for jobs. Trust the result's \"cwd\" after a cd.",
+    "description": "在你环境说明指定的操作系统、命令行与后端上执行命令。工作目录与环境变量在多次调用之间保持：只激活一次虚拟环境或导出一次变量。输出会被截断，全文另存文件；不要为了缩短输出而套 head 或 tail。\n\n前台模式（默认）执行完才返回；需要等固定时间就在前台等待，绝不用后台或轮询循环。后台服务另行健康检查；作业交给 process_manage。cd 之后以结果里的「cwd」为准。",
     "params": {
       "command": "需要执行的终端命令文本。",
-      "background": "是否在后台保持持续运行（默认 false）。设置为 true 时会立即返回并生成唯一的 session_id。",
+      "background": "仅用于本次调用返回后仍需继续运行的命令；返回 session_id。",
       "timeout": "命令执行的最大超时秒数（前台执行默认为 180 秒，前台最大允许 600 秒）。命令提前执行完毕会立即返回，建议根据任务需求设置宽松的超时时间。超过 600 秒的任务会自动作为后台跟踪进程运行。",
       "workdir": "本条命令运行时的绝对工作目录。",
       "pty": "当 background=true 时有效：是否分配伪终端 PTY 以支持交互式命令行工具（如交互式解释器 REPL 或编码智能体），后续可通过 process_manage 的写入接口与其交互。",
@@ -401,7 +408,7 @@
     },
     "params_en": {
       "command": "The shell command to execute",
-      "background": "Keep running after this call returns; returns a session_id.",
+      "background": "Only for commands that must keep running after this call returns; returns a session_id.",
       "workdir": "Absolute working directory for this command only.",
       "pty": "With background=true: pseudo-terminal for interactive CLIs (REPLs, coding agents); drive it with process_manage write/submit. Local backend only.",
       "notify": "With background=true. true: one notification on exit; use it for anything that ends (builds, tests, deploys), or the job runs silently. ['pattern', ...]: notify when a line matches, only for one-shot readiness on processes that never exit; rate-limited. Omit for servers/daemons.",
@@ -713,5 +720,30 @@
       "enable_image_understanding": "Whether xAI should analyze images attached to matching X posts.",
       "enable_video_understanding": "Whether xAI should analyze videos attached to matching X posts."
     }
+  },
+  "manage_connections": {
+    "description": "把用户连接到应用。目标分两类：托管连接器账户（Gmail、Notion 等，经工具网关提供），以及随附目录中的本地 MCP 服务器。目标放在 connectors 里：裸名字或 {\"name\": \"gmail\"} 表示托管连接器账户；{\"name\": \"linear\", \"mcp\": true} 表示本地 MCP 服务器。许多名字两边都有，以用户自己的说法为准。只有用户明确要求 MCP 服务器、本地服务器或安装时，才传 \"mcp\": true；否则按托管连接器处理。'connect' 与 'reconnect' 是托管侧动作；'install'、'enable'、'authorize' 是 MCP 侧动作。目标属于另一侧时请求会被拒绝，并给出能生效的那次调用。\n\n托管侧动作：'display' 仅在桌面端可用（其他场合返回状态），列出全部连接器并等待用户点继续（300 秒）；要推荐的目标放进 connectors。返回 connected/newly_connected（可能含 timed_out）；用户已经看到列表，不要重复朗读。'connect' 用于用户点名的应用。'status' 列出连接器及各自连接状态；'connect' 为指定连接器发起授权；'reconnect' 逐个检查、只修复未连接的（'force': true 连正常的也重来，用于切换账户）。同一应用的第二个账户用 'connect' 加新的 'alias'：从用户话里挑一个简短的小写名字（如 'work'），拿不准就问。'status' 会列出每个连接器的账户；'rename' 给账户命名或改名。一次调用可传多个目标。\n\n在桌面端、终端界面与交互式命令行里，本调用会显示一张卡片，阻塞到所有应用连接完成、跳过或超时；结果的每个目标标为 connected / skipped / not_connected，不带链接。没有卡片的场合（单次运行、定时任务、消息平台），结果会为每个应用给出 connect_url，由用户自己在浏览器打开（绝不要代开）；请用户处理完告知，再查 'status'。托管连接器的工具调用返回 CONNECTION_REQUIRED 时，改用 'connect'。\n\nMCP 侧动作（每个目标都必须带 \"mcp\": true）：'install' 加入目录条目，'enable' 重新启用已被禁用的服务器，'authorize' 执行其 OAuth。它们会向用户显示审批卡片并阻塞到有结果。绝不要手工编辑 mcp_servers 配置——一律用本工具。用户在卡片上跳过或超时后，不要自行再问：不带该应用继续，或在对话里问一次。用户之后再次提到同一应用不算重复询问，照做。已连接的服务器，其工具名在结果里给出，可立即通过 tool_describe/tool_call 调用。没有卡片的场合 MCP 目标立即执行，结果说明发生了什么，并在需要时给出链接。本工具不能断开、删除或撤销账户——这刻意留给用户本人。被问到时如实说明，并指引用户去 Nous Portal（所在组织的连接器页面）或桌面端。",
+    "params": {
+      "action": "默认 status。connect、reconnect 与 rename 只接受托管连接器的名字。install、enable、authorize 只接受带 mcp:true 的目标。",
+      "connectors": "目标列表。除 status 与 display 外每个动作都必填（例如 [\"gmail\", {\"name\": \"linear\", \"mcp\": true}]）；status 时可作筛选条件。裸名字表示托管连接器，因此 MCP 服务器必须用对象形式并带 \"mcp\": true。",
+      "force": "仅 reconnect 使用：即使应用已连接也重新发起授权（用于切换账户）。"
+    },
+    "params_en": {
+      "action": "Defaults to status. connect, reconnect and rename take hosted connector slugs only; install, enable and authorize take mcp:true targets only.",
+      "connectors": "Targets. REQUIRED for every action but status and display (e.g. [\"gmail\", {\"name\": \"linear\", \"mcp\": true}]); optional filter for status.",
+      "force": "reconnect only: restart the authorization even if the app is connected (account switch)."
+    },
+    "en": "Connect the user's app accounts and install MCP servers. Two kinds: a hosted connector account (Gmail, Notion, ...) served through the tool gateway, and a local MCP server from the bundled catalog. Many names exist on both sides, so the user's own words decide: a target is MCP only when the user asks for an MCP server, a local server or an install, or when the name exists only as a catalog entry; otherwise it is hosted. A target the other side owns is refused with the call that does work. Hosted: 'status' lists connectors, their accounts and whether each is connected. 'display' (desktop only; elsewhere returns status) shows every connector and waits for Continue (300 s); put slugs to suggest in 'connectors'. Returns connected/newly_connected (+timed_out); the user saw the list, so do not repeat it. 'connect' starts an authorization for apps the user names; use it when a hosted connector tool call returns CONNECTION_REQUIRED. 'reconnect' checks each one and repairs only what is not connected. 'rename' names or renames an account. Pass SEVERAL slugs in one call. In the desktop app, the terminal UI and the interactive CLI the call shows the user a card and blocks until every app is connected, skipped, or the deadline passes; the result lists each target as connected / skipped / not_connected and never carries a link. Where no card exists (a one-shot run, a scheduled job, a messaging platform) the result carries a connect_url per app for the USER to open in a browser (never open it yourself); ask them to say when they are done, then use 'status'. MCP: 'install' adds a catalog entry, 'enable' re-enables a disabled configured server, 'authorize' runs its OAuth. They show the user an approval card and block until it settles; where no card exists the target runs at once and the result says what happened, with a link for the user to open when one is needed. A connected server's tools are named in the result and are callable at once through tool_describe/tool_call. Never hand-edit mcp_servers config — always use this tool. After a skip or a timeout, do not re-ask on your own: continue without the app or ask in chat. A later request from the USER for that same app is not a re-ask — run it. This tool can NOT disconnect, delete, or revoke an account — that is deliberately user-only. When asked, say so and direct the user to the Nous Portal (their org's Connectors page) or the desktop app."
+  },
+  "manage_catalog": {
+    "en": "Find and install Hermes catalog plugins and hub skills for the user. 'search' lists matches (id, kind, display, tier, platforms, installed) and changes nothing. 'install' shows the user one approval card with a row per item and blocks until every row is installed, skipped or failed, or the card is closed; the host installs each approved row into this chat's profile at the catalog's reviewed version, and turns on a catalog plugin that is installed but not enabled. Pass only catalog ids exactly as 'search' returns them; the host decides the source, version, profile and settings, and the user can change them on the card. Offer an install only for something the user asked for or agreed to.",
+    "description": "为用户查找并安装 Hermes 目录里的插件与技能中心的技能。'search' 列出匹配项（id、kind、display、tier、platforms、installed），不做任何改动。'install' 向用户显示一张审批卡片，每个条目一行，阻塞到每一行被安装、跳过、失败或卡片关闭为止；宿主把批准的每一行按目录审核过的版本安装到本对话的配置档，并启用「已安装但未启用」的目录插件。只传 'search' 原样返回的目录 id；来源、版本、配置档与各项设置由宿主决定，用户可在卡片上修改。只有用户主动要求或同意过的内容才提供安装。",
+    "params_en": {
+      "kind": "search only: limit results to plugins or skills.",
+      "query": "search only: words to match; empty lists plugins.",
+      "items": "install only: the catalog items to offer, one card row each.",
+      "reason": "install only: one line on why these are offered."
+    },
+    "params": {}
   }
 }
