@@ -304,20 +304,6 @@
       "change": "Change id — when provided, lists specs under openspec/changes/<change>/specs/. Omit for baseline openspec/specs/."
     }
   },
-  "plan_mode": {
-    "en": "Enter plan mode with action='on'. When the plan file is written and shown to the user, call action='submit' ALONE (not batched with other tool calls) to ask for approval. Approval or denial is the user's act. action='off' ends only an agent-entered plan mode. While on, writes are allowed only under the session's plans directory; other mutating tools are blocked. action='status' reports state as text; action='inspect' returns it as fields (phase, plan, revision, edit policy, progress, files changed); action='list' lists the plans in the plans directory with their status. submit defaults to the newest tracked plan; path selects a plan and summary gives the approval prompt a title.",
-    "description": "用 action='on' 进入计划模式。计划文件写好并展示给用户后，单独调用 action='submit'（不要与其他工具调用放在同一批）请求批准。批准或拒绝由用户决定。action='off' 只结束智能体自己进入的计划模式。计划模式开启期间，写入只允许发生在本次会话的计划目录内；其他会修改内容的工具都会被拦截。action='status' 以文本报告状态；action='inspect' 以字段形式返回（阶段、计划、修订号、编辑策略、进度、变更文件）；action='list' 列出计划目录里的计划及其状态。submit 默认使用最新的受跟踪计划；path 用于选定某个计划，summary 给批准提示加标题。",
-    "params": {
-      "reason": "计划的用途说明。",
-      "path": "本次计划模式下写入的计划文件的绝对路径或文件名；默认为最新的一个",
-      "summary": "审批提示中可选的单行标题"
-    },
-    "params_en": {
-      "reason": "What the plan is for.",
-      "path": "Absolute path or file name of a plan written in this plan mode; default: the newest one",
-      "summary": "Optional one-line title for the approval prompt"
-    }
-  },
   "viking_search": {
     "en": "Semantic search over the OpenViking knowledge base. Returns ranked results with viking:// URIs for deeper reading. Use mode='deep' for complex queries that need reasoning across multiple sources, 'fast' for simple lookups.",
     "description": "对 OpenViking 知识库做语义检索。返回按相关度排序的结果，附 viking:// 资源路径，便于深入阅读。复杂查询需要跨多个资料源推理时用 mode='deep'，简单查找用 'fast'。",
