@@ -30,6 +30,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import 汉化库 as lib  # noqa: E402
 
+# 这些工具的 schema 由函数现场生成，静态 AST 扫描抓不到；因此对比时
+# 不能因为 current 里没有就把映射表中的条目判成「已删除」。
+DYNAMIC_SCHEMA_TOOLS = {"tool_search", "tool_describe", "tool_call", "computer_use"}
+
+
 # ── 扫描当前安装版本 ──────────────────────────────────────────────
 
 
@@ -99,8 +104,11 @@ def scan_installed_plugin_tools(plugins_root: Path, *, require_git: bool = True)
     return tools
 
 
-def scan_installed_prompts(repo: Path, workdir: Path) -> dict:
-    """扫描当前安装版本的提示词模块，提取英文常量。"""
+def scan_installed_prompts(repo: Path, workdir: Path, mapping: dict) -> dict:
+    """扫描当前安装版本的提示词模块，提取英文常量。
+
+    mapping 同时用于限定 session_rules 补扫的收录范围与常量归属。
+    """
     prompts: dict = {}
     for module in lib.PROMPT_MODULES:
         path = repo / "agent" / f"{module}.py"
@@ -112,6 +120,32 @@ def scan_installed_prompts(repo: Path, workdir: Path) -> dict:
         )
         for name, value in consts.items():
             prompts.setdefault(module, {})[name] = value
+
+    # 0.23.6 起，部分提示词常量被搬到了 session_rules/turns.py。只扫 agent/
+    # 会把这些常量误判成「已删除」，所以这里补扫 session_rules 下的 py 文件。
+    # 文件所在目录并不等于常量的逻辑归属：只接收映射表已登记的名字，并归回
+    # 登记它的模块；同名常量保留先扫到的 agent 版本，已有条目不覆盖。
+    owners: dict[str, str | None] = {}
+    for module, consts in mapping.items():
+        for name in consts:
+            # 跨模块重名时无法判断原始归属，宁可不收，避免归错模块。
+            owners[name] = None if name in owners else module
+    rules_dir = repo / "session_rules"
+    if rules_dir.is_dir():
+        for path in sorted(rules_dir.glob("*.py")):
+            source = path.read_text(encoding="utf-8", errors="ignore")
+            consts = lib.extract_prompt_consts(
+                source,
+                module_name=f"probe_session_rules_{path.stem}",
+                workdir=workdir,
+            )
+            for name, value in consts.items():
+                owner = owners.get(name)
+                if owner is None:
+                    continue
+                module_consts = prompts.setdefault(owner, {})
+                if name not in module_consts:
+                    module_consts[name] = value
     return prompts
 
 
@@ -140,7 +174,7 @@ def diff_tools(current: dict, mapping: dict) -> dict:
                 # 只对已翻译的参数报英文变化；未翻译的不构成待办
                 changed.append(f"{name}.{pname}")
     for name in mapping:
-        if name not in current:
+        if name not in current and name not in DYNAMIC_SCHEMA_TOOLS:
             removed.append(name)
     return {"added": added, "removed": removed, "changed": changed}
 
@@ -243,7 +277,7 @@ def _run_compare(repo, core_tools, plugin_tools, custom_tools, prompts_map, work
     # 独立版不发布本机自建插件的映射：表不存在时不扫描，否则每次运行都会报「新增 4」。
     cur_custom = (scan_installed_plugin_tools(repo.parent / "plugins", require_git=False)
                   if lib.CUSTOM_TOOLS.exists() else {})
-    cur_prompts = scan_installed_prompts(repo, workdir)
+    cur_prompts = scan_installed_prompts(repo, workdir, prompts_map)
 
     print("对比当前安装版本与映射表：")
     t_core = diff_tools(cur_core, core_tools)

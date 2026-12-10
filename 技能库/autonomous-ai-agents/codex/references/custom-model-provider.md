@@ -13,20 +13,22 @@
 ## 二、 config.toml 模板
 
 ```toml
-model = "<模型标识>"
-model_provider = "<通道名称>"
+model = "MODEL_NAME"
+model_provider = "PROVIDER_NAME"
 model_context_window = 1048576
-model_catalog_json = "<绝对路径>/model-catalogs/<名称>.json"
+model_catalog_json = "C:/Users/USERNAME/path/to/model-catalogs/CATALOG.json"
 model_reasoning_effort = "high"
 
-[model_providers.<通道名称>]
-name = "<显示名称>"
-base_url = "http://<主机>:<端口>/v1"
-wire_api = "responses"          # 或 chat_completions，必须与上游实际接口一致
-env_key = "<密钥环境变量名>"     # 密钥本体不写进配置文件
+[model_providers.PROVIDER_NAME]
+name = "DISPLAY_NAME"
+base_url = "http://HOST:PORT/v1"
+wire_api = "responses"          # 当前版本只接受 responses，其他取值拒绝加载
+env_key = "API_KEY_ENV"         # 密钥本体不写进配置文件
 ```
 
-顶层 `model_provider` 的值必须与 `[model_providers.<名称>]` 方括号内的名称逐字一致，大小写敏感。
+顶层 `model_provider` 的值必须与 `[model_providers.PROVIDER_NAME]` 方括号内的名称逐字一致，大小写敏感。
+
+示例用大写单词作占位符，是为了让整段本身是合法 TOML：TOML 的表名与裸键不接受尖括号，写成 `[model_providers.<通道名称>]` 会直接报 `Invalid initial character for a key part`，读者照抄会被语法错误卡住，而不是得到一条可运行的模板。
 
 ## 三、 模型目录 JSON 模板
 

@@ -169,22 +169,24 @@ Codex 可接入任意兼容 OpenAI 接口的服务。配置分三层：顶层默
 
 ```toml
 # 第一层：默认使用哪个通道与模型
-model = "deepseek-v4.1-flash"
-model_provider = "jk-deepseek"
+model = "MODEL_NAME"
+model_provider = "PROVIDER_NAME"
 model_context_window = 1048576
-model_catalog_json = "C:/Users/<用户名>/.codex/model-catalogs/jk-deepseek.json"
+model_catalog_json = "C:/Users/USERNAME/.codex/model-catalogs/CATALOG.json"
 model_reasoning_effort = "high"
 
 # 第二层：通道定义
-[model_providers.jk-deepseek]
-name = "JK DeepSeek (H200)"
-base_url = "http://<服务器地址>:30000/v1"
+[model_providers.PROVIDER_NAME]
+name = "DISPLAY_NAME"
+base_url = "http://HOST:PORT/v1"
 wire_api = "responses"
-env_key = "JK_DEEPSEEK_API_KEY"
+env_key = "API_KEY_ENV"
 ```
 
+- 示例里的 `MODEL_NAME`、`PROVIDER_NAME`、`USERNAME` 等都是占位符，换成自己的实际取值。**用这种大写单词作占位符，是为了让示例本身是合法 TOML**：TOML 的表名与裸键不接受尖括号，写 `[model_providers.<通道名>]` 会直接报 `Invalid initial character for a key part`，读者照抄会被语法错误卡住。
+- 上面 `model_provider` 与方括号里的 `PROVIDER_NAME` 是同一个值，两处必须逐字一致；名称不限定具体厂商。
 - `wire_api` **当前版本只接受 `responses`**：写 `chat_completions` 或 `chat` 会直接报 ``wire_api = "chat" is no longer supported`` 并拒绝加载配置。对话接口已被上游彻底移除，不要再按旧文档写双选一；实测 `chat`、`chat_completions`、`completions`、`response` 四个取值全部拒绝加载，只有 `responses` 通过。
-- 顶层 `model_provider` 的值必须与 `[model_providers.<名称>]` 的方括号内名称逐字一致。
+- 顶层 `model_provider` 的值必须与 `[model_providers.PROVIDER_NAME]` 方括号内的名称逐字一致。
 
 密钥有两种供给方式，二者的取舍决定 codex 是否与调用方解耦：
 
@@ -198,7 +200,7 @@ env_key = "JK_DEEPSEEK_API_KEY"
 解耦是否真的成立只能这样验证：把调用方相关的密钥环境变量全部清空后运行，能正常返回才算通过。
 
 ```bash
-env -u JK_DEEPSEEK_API_KEY -u OTHER_API_KEY codex exec --skip-git-repo-check -s read-only "只回复 OK"
+env -u <凭据环境变量名> -u OTHER_API_KEY codex exec --skip-git-repo-check -s read-only "只回复 OK"
 ```
 
 未清空变量就验证，测的是环境变量那条路，证明不了解耦。

@@ -9,7 +9,6 @@
       核心/prompts-zh.json      核心提示词映射
       工具/tools-zh.json        自带工具映射
       插件/plugin-tools-zh.json 外部安装插件工具映射
-      插件/custom-tools-zh.json 自定义插件工具映射
       语言包/zh*.yaml           语言包差异键
       技能库/                   汉化技能
       插件/zh-localization-overlay/   插件本体
@@ -166,7 +165,8 @@ def merged_tools() -> dict:
     """把三张表合并成运行用映射表：自带工具 + 外部插件工具 + 自定义插件工具。"""
     merged = dict(load_json(CORE_TOOLS))
     merged.update(load_json(PLUGIN_TOOLS))
-    merged.update(load_json(CUSTOM_TOOLS))
+    if CUSTOM_TOOLS.exists():
+        merged.update(load_json(CUSTOM_TOOLS))
     return merged
 
 

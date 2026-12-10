@@ -26,9 +26,9 @@
 
 ```yaml
 providers:
-  jk-deepseek:
+  <通道名>:
     models:
-      deepseek-v4.1-flash:
+      <模型名>:
         supports_vision: true
 ```
 
@@ -68,7 +68,7 @@ print(r.get("model"))   # 必须等于请求的模型名，否则说明后端改
 
 运行时会把 provider 身份强制小写化：`agent/auxiliary_client.py` 的 `_normalize_main_runtime` 对 `provider` 与 `requested_provider` 两个字段都执行 `identity.lower()`。而 `_supports_vision_override` 拿这个已小写的名字去查 `config.yaml` 的 `providers` 字典，Python 字典查找区分大小写。
 
-配置里写成 `JK-deepseek`、`DeepSeek` 这类含大写字母的键，`supports_vision` 永远查不到，函数返回 `None`（未知能力），第二道判定随即按「不支持」处理，图片被剥掉，**全程不报错、不告警**。
+配置里写成 `My-Provider`、`Local-LLM` 这类含大写字母的键，`supports_vision` 永远查不到，函数返回 `None`（未知能力），第二道判定随即按「不支持」处理，图片被剥掉，**全程不报错、不告警**。
 
 对照实测（`cfg` 为真实配置）：
 
@@ -77,8 +77,8 @@ from agent.image_routing import _lookup_supports_vision
 from hermes_cli.config import load_config_readonly
 cfg = load_config_readonly()
 # 运行时实际传入的是 custom + 已小写的 requested_provider
-print(_lookup_supports_vision("custom", "<模型名>", cfg, requested_provider="jk-deepseek"))  # None，失效
-print(_lookup_supports_vision("custom", "<模型名>", cfg, requested_provider="JK-deepseek"))  # True，仅大小写不同
+print(_lookup_supports_vision("custom", "<模型名>", cfg, requested_provider="my-provider"))  # None，失效
+print(_lookup_supports_vision("custom", "<模型名>", cfg, requested_provider="My-Provider"))  # True，仅大小写不同
 ```
 
 两个结果不一致即坐实键名问题。
@@ -175,12 +175,12 @@ for row in build_model_options_payload(ctx).get("providers", []):
 
 ### 同一个大小写缺陷也影响 `model_overrides`
 
-`agent/models_dev.py` 的 `_provider_override_section` 同样按原始键名查字典，不走别名表。配置里写 `model_overrides.JK-deepseek` 时：
+`agent/models_dev.py` 的 `_provider_override_section` 同样按原始键名查字典，不走别名表。配置里写 `model_overrides.My-Provider` 时：
 
 | 查询用的 provider 名 | 是否命中 |
 | :--- | :--- |
-| `JK-deepseek`（原始大小写） | 命中 |
-| `jk-deepseek`（运行时小写） | 不命中 |
+| `My-Provider`（原始大小写） | 命中 |
+| `my-provider`（运行时小写） | 不命中 |
 | `custom` | 不命中 |
 
 不命中时上下文窗口静默退回 models.dev 默认值，数值偏差通常不大（实测差 48576 token），不影响功能，但会让「窗口到底多少」的排查得出错误结论。改 provider 键名时连同这一处一起核。

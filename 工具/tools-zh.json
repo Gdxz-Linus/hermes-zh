@@ -21,13 +21,13 @@
     "params_en": {
       "code": "Python using the pre-imported browser helpers.",
       "session": "Named isolated browser session — its own daemon and (on cloud backends) own browser, so concurrent tasks don't share tabs. Reuse the same name on every related call; omit for the shared default session.",
-      "timeout_s": "Max seconds to wait for the code to finish (default 300, max 1800).",
+      "timeout_s": "Max seconds to wait for the code to finish.",
       "local": "Drive the user's default local Chromium browser instead (reuses local logins and cookies; default false)."
     },
     "params": {
       "code": "使用已预导入的浏览器辅助函数编写的 Python 代码。",
       "session": "指定隔离的浏览器会话名称（拥有独立的浏览器进程，云端后端下还有独立浏览器，并行任务之间不共享标签页）。同一任务的每次调用都用同一个名称；省略则使用共享的默认会话。",
-      "timeout_s": "等待代码执行完成的最大超时秒数（默认 300，上限 1800）。",
+      "timeout_s": "等待代码执行完成的最长秒数。",
       "local": "改为驱动用户本机默认的 Chromium 浏览器（复用本地登录态与 Cookie，默认 false）。"
     }
   },
@@ -69,7 +69,8 @@
   "execute_code": {
     "description": "通过编写 Python 代码以程序化方式批量调用 Hermes 的各项内置工具。当需要连续执行 3 次以上工具调用并在其间包含处理逻辑时推荐使用本工具：例如在庞大数据输出进入大模型上下文之前进行过滤与缩减、执行多分支条件判断、或针对多个页面与文件执行循环遍历及失败重试。对于单次独立调用、需要大模型完整进行深度推理的结果、或需要用户交互确认的操作，优先使用常规单次工具调用。\n\n代码运行在持久化的会话内核中：变量定义、模块导入与已加载的数据在连续的 execute_code 调用之间会持久保持，可直接复用此前步骤的计算结果而无需重复加载。注意：若某次调用发生超时中断，该内核状态会重置。\n\n支持通过 from hermes_tools import ... 导入内置工具：web_search、web_extract、read_file、write_file、search_files、patch、terminal 等。\n\n执行约束：单次运行最大超时时间为 5 分钟，单次代码中最多允许触发 50 次工具调用。标准输出超过 50KB 时会显示首尾截断，完整输出会自动保存至本地文件并在返回结果中附带文件路径。",
     "params": {
-      "code": "需要执行的 Python 代码；把最终结果打印到标准输出。"
+      "code": "需要执行的 Python 代码；把最终结果打印到标准输出。",
+      "reset": "丢弃内核已有的持久状态，在运行本段代码之前重新开始。"
     },
     "params_en": {
       "reset": "Discard the kernel's persistent state and start fresh before running this code.",
@@ -89,7 +90,7 @@
       "schedule": "创建任务时必填。时间调度规则，支持五种形式：(1) 周期执行间隔——如 '30m'、'every 2h'、'every hour'；(2) 相对时间单次执行——如 'in 30m'、'in 2h'（适用于“N 分钟后提醒我”，严禁手动计算绝对时间戳）；(3) 自然语言星期与时间——如 'every monday 9am'、'weekdays at 9am'；(4) 标准 5 段式 Cron 表达式——如 '0 9 * * *'（每天早 9 点）；(5) 绝对时间单次执行——ISO 时间戳如 '2026-06-01T09:00:00'。",
       "name": "任务的可选人类可读展示名称。",
       "repeat": "可选的重复执行次数上限。省略时使用默认规则（单次任务执行 1 次，周期循环任务持续运行）。",
-      "deliver": "任务输出的投递位置（单向消息；任务本身总在无对话上下文的会话中运行）。省略则投递到创建该任务的对话或话题。其余取值：'local'（仅保存，不投递）、'all'（全部已连接的家庭频道，触发时解析）、'bot-chat' 或 'bot-chat:<profile>'（作为真实消息注入智能体对话）、'room:<room_id>'（投递到智能体模式群聊，仅对输出中 @ 到的成员发起一轮）、或 platform:chat_id:thread_id（例如 'telegram:-1001234567890:17585'）。可用逗号组合，如 'origin,all'。从本地对话（命令行、终端界面或桌面端）发起时，默认把结果作为笔记写入该对话的历史，重新打开对话及下一轮时可见，而非实时消息。",
+      "deliver": "任务输出的投递位置（单向消息；任务本身总在无对话上下文的会话中运行）。省略则投递到创建该任务的对话或话题。其余取值：'local'（仅保存，不投递）、'all'（全部已连接的家庭频道，触发时解析）、'bot-chat' 或 'bot-chat:<profile>'（作为真实消息注入智能体对话）、'room:<room_id>'（投递到智能体模式群聊，仅对输出中 @ 到的成员发起一轮）、'inbox'（把这次运行归档到桌面端或网页版的收件箱，用户可以在那里回复它）、或 platform:chat_id:thread_id（例如 'telegram:-1001234567890:17585'）。可用逗号组合，如 'origin,all'。从命令行或终端界面发起时，默认把结果作为笔记写入该对话的历史，重新打开对话及下一轮时可见，而非实时消息；从桌面端或网页版对话（非智能体对话）发起时，默认取 'inbox'。",
       "failure_deliver": "可选的仅限执行失败时的通知报警目标（语法与 deliver 一致）。设置后引擎故障与中断通知将发送至此；传入 'local' 可完全静音失败报警（状态仍记录在任务历史中）。适用于在公开频道中交付、不希望打扰群成员的任务。省略时失败通知跟随 deliver。修改时传入空字符串 '' 可清除设置。",
       "skills": "任务执行前预先按顺序加载的技能名称列表。修改时传入空数组 [] 可清空已有技能。",
       "monitor": "可选的内容变动检测门禁：可配置为一个 http(s) 网址或本地脚本路径，每次轮询时自动抓取（轻量执行，不调用大模型）。若输出与上一次完全一致则跳过本次大模型执行；若检测到内容变化，则将差异内容注入提示词并唤醒大模型执行。输出必须具备确定性（避免附带时间戳导致每次误判变动）。修改时传入空字符串 '' 可清除设置。",
@@ -99,7 +100,9 @@
       "enabled_toolsets": "可选限制该定时任务智能体可使用的工具集名称列表（例如 [\"web\", \"terminal\"]）。省略时允许使用默认工具；传入 [] 表示显式清空工具权限。",
       "workdir": "可选指定任务运行的本地绝对工作目录：会自动继承该目录下的上下文说明文件，并将终端与文件工具锁定在该目录下。修改时传入空字符串 '' 可清除设置。",
       "attach_to_session": "设为 true 表示任务交付后支持持续交互：用户可在交付消息下直接回复，智能体会自动携带本次汇报的上下文继续答复。适用于需要交互复核的晨报/简报任务；若为单向报警通知请保持 unset。",
-      "wrap_response": "按作业覆盖投递输出外围的「Cronjob Response: <名称>」抬头与「To stop or manage this job...」页脚。'on' 加外壳；'off' 原样投递原始输出（适合简报类内容）。"
+      "wrap_response": "按作业覆盖投递输出外围的「Cronjob Response: <名称>」抬头与「To stop or manage this job...」页脚。'on' 加外壳；'off' 原样投递原始输出（适合简报类内容）。",
+      "catch_up": "机器关机期间错过的运行如何处理：true 表示回来后补跑一次，false 表示跳过。省略则用默认行为（周期任务补跑一次，一次性任务跳过）。",
+      "timezone": "可选。按哪个 IANA 时区解析这条定时表达式（如 'America/New_York'），不填则用配置档的时区。更新时传空字符串表示清除。"
     },
     "params_en": {
       "paused": "Create only: persist disabled atomically. Resume to schedule; explicit run remains available. Default false.",
@@ -111,7 +114,7 @@
       "schedule": "REQUIRED for create. Schedule forms: (1) recurring interval — '30m', 'every 2h', 'every hour' (EVERY 30 minutes / 2 hours / hour, forever by default); (2) explicit one-shot by duration — 'in 30m', 'in 2h' (fires ONCE that far from now; use this for 'remind me in N minutes' — do NOT hand-compute an absolute timestamp); (3) natural day/time — 'every monday 9am', 'weekdays at 9am', 'every day at 9am' (recurring weekly/daily); (4) cron syntax — '0 9 * * *' (daily 9am); (5) absolute one-shot — ISO timestamp '2026-06-01T09:00:00'.",
       "name": "Optional human-friendly name",
       "repeat": "Optional repeat count. Omit for defaults (once for one-shot, forever for recurring).",
-      "deliver": "Where the job's output is POSTED as a one-way message (the job itself always runs in a fresh session with no chat context). Omit to address the chat/topic this job was created from. Otherwise: 'local' (save only, no delivery), 'all' (every connected home channel, resolved at fire time), 'bot-chat' or 'bot-chat:<profile>' (inject into a Bot Chat as a real message), 'room:<room_id>' (post into a Bot Mode Group Chat; it starts a round only for members the output @mentions), or platform:chat_id:thread_id (e.g. 'telegram:-1001234567890:17585'). Comma-combine like 'origin,all'. From a local chat (CLI, TUI or Desktop) the default writes the result into that chat's history as a note, seen when the chat is reopened and by its next turn, not as a live message.",
+      "deliver": "Where the job's output is POSTED as a one-way message (the job itself always runs in a fresh session with no chat context). Omit to address the chat/topic this job was created from. Otherwise: 'local' (save only, no delivery), 'all' (every connected home channel, resolved at fire time), 'bot-chat' or 'bot-chat:<profile>' (inject into a Bot Chat as a real message), 'room:<room_id>' (post into a Bot Mode Group Chat; it starts a round only for members the output @mentions), 'inbox' (file the run into the Desktop/Web Inbox, where the user can reply to it), or platform:chat_id:thread_id (e.g. 'telegram:-1001234567890:17585'). Comma-combine like 'origin,all'. From a CLI or TUI chat the default writes the result into that chat's history as a note, seen when the chat is reopened and by its next turn, not as a live message; from a Desktop/Web chat (not Bot Chat) the default is 'inbox'.",
       "failure_deliver": "Optional override target for FAILURE notices only (same grammar as deliver). When set, engine failure/interruption notices go here instead of the deliver target; 'local' suppresses them entirely (state still recorded in cron list/run history). Use for jobs delivering into shared channels where failure noise is unwanted. Omit = failures follow deliver (default). On update, '' clears.",
       "skills": "Optional ordered skill names loaded before the cron prompt. On update, [] clears.",
       "monitor": "Optional change-detector that gates the agent: an http(s) URL (fetched each tick) or a script path (same rules as `script`, run each tick) — cheap, no LLM. Output identical to the previous tick skips the agent run entirely; changed output wakes the agent with a diff injected into the prompt. First tick always runs (baseline). Output must be deterministic (no timestamps) or every tick looks changed. Incompatible with no_agent. On update, '' clears.",
@@ -130,13 +133,13 @@
     "en": "Spawn one or more subagents in isolated contexts. Description is rebuilt at every get_definitions() call to reflect the user's current delegation limits.",
     "description": "在相互隔离的上下文中创建并调度一个或多个子智能体（Subagent）。每个子智能体拥有独立的对话历史、独立的终端环境与工具集，仅在执行完毕后将其最终总结返回给主智能体。在 tasks 参数中传入任务列表——列表中的每一项对应拉起一个独立的子智能体，支持多个子任务并发执行。\n\n【适用场景】：需要重度深度推理的子任务、输出内容极为庞大会严重占用主上下文空间的操作、或多个完全独立可并行的工作流。\n【不适用场景（改用其他手段）】：\n- 纯机械性、无需推理的多步骤循环 -> 改用 execute_code 批量调用；\n- 单次普通的工具调用 -> 直接发起工具调用；\n- 需要与用户持续交互确认的任务 -> 子智能体无法直接向用户发起提问。\n\n【执行纪律】：\n1. 子智能体完全不知道当前主会话的历史记录：必须在 context 字段中完整传入执行该任务所需的一切背景信息、代码路径、报错详情与约束要求；\n2. 子智能体返回的总结仅为其自我陈述，并非经过验证的物理事实：涉及外部文件修改、构建产物等关键结果，必须由主智能体亲自核验其返回的实际句柄或路径，核对无误后方可向用户汇报成功；\n3. 子智能体严禁调用 delegate_task、clarify、memory 或 cronjob。",
     "params": {
-      "tasks": "子任务定义列表（至少包含 1 项）。每项包含：goal（该子智能体需要达成的明确目标，要求具体自包含）、context（该子智能体执行所需的上下文背景与环境信息）、output_schema（可选的 JSON Schema 输出格式约束）。",
+      "tasks": "子任务定义列表，每个子智能体一项；多项会并行执行。条目上限由 delegation.max_concurrent_children 设定。派发时必填。",
       "action": "子智能体控制指令（默认 'spawn' 创建运行；控制命令包括：'list' 查看运行中的子智能体状态、'steer' 向指定子智能体发送阶段性修正指示、'stop' 提前终止指定子智能体）。",
       "subagent_id": "当 action='steer' 或 'stop' 时传入的目标子智能体唯一编号。",
       "message": "当 action='steer' 时向目标子智能体追加的具体方向纠偏指令文本。"
     },
     "params_en": {
-      "tasks": "(rebuilt at get_definitions() time)"
+      "tasks": "One entry per subagent; several run in parallel. The user sets the entry limit with delegation.max_concurrent_children. Required when spawning."
     }
   },
   "drive_preview": {
@@ -149,7 +152,7 @@
       "text": "type 操作时需要输入的文本内容。",
       "submit": "type 操作时是否在输入完成后自动按下回车键提交表单（默认 false）。",
       "key": "press 操作时的按键名称（例如 'Enter'、'Escape'、'ArrowDown'）。",
-      "allow_shortcut": "press 操作时是否允许在空白页面区域触发快捷键（默认 false）。",
+      "allow_shortcut": "press 动作：允许在 body/html 上输入可打印字符。",
       "amount": "scroll 操作时滚动的像素距离（负数表示向上滚动；默认滚动约一屏）。",
       "to": "scroll 操作时直接跳转到页面顶部或底部（'top' 或 'bottom'）。",
       "max": "elements 操作时单次返回元素的最大数量上限。",
@@ -162,7 +165,7 @@
       "text": "type: the text.",
       "submit": "type: press Enter + submit the form after.",
       "key": "press: key name ('Enter', 'Escape', 'ArrowDown').",
-      "allow_shortcut": "press: allow a printable key on body/html. Off by default.",
+      "allow_shortcut": "press: allow a printable key on body/html.",
       "amount": "scroll: pixels (negative = up; default ~one screen).",
       "to": "scroll: jump to top/bottom instead.",
       "max": "elements: cap the inventory.",
@@ -174,13 +177,13 @@
     "description": "读取文本文件（带行号与分页），或列出目录。用它替代 terminal 里的 cat、head、tail、ls。输出格式为「行号|内容」。单次读取超过约 10 万字符时按行截断，并返回 next_offset，用 offset 继续读余下部分。文档会自动提取为可读文本：.ipynb、Office（.docx/.xlsx/.pptx 及旧版 .doc/.ppt/.xls）、PDF（文字层）、OpenDocument、RTF、EPUB、SQLite（.db/.sqlite：结构、行数、前几行）。不能读取图片与二进制文件——图片用 vision_analyze。",
     "params": {
       "path": "要读取的文件，或要列出的目录（每个条目带类型与大小；可为绝对路径、相对路径或 ~/路径）。",
-      "offset": "开始读取的行号（从 1 计，默认 1）；传负数则读最后 N 行。",
-      "limit": "单次读取的最大行数（默认 2000 行，上限 2000 行）。"
+      "offset": "从第几行开始读取（从 1 计数）；负数表示读最后 N 行。",
+      "limit": "最多读取的行数。读取另外还受约 10 万字符的预算限制，超出时返回 next_offset 供续读。"
     },
     "params_en": {
       "path": "File to read, or a directory to list with each entry's type and size (absolute, relative, or ~/path)",
-      "offset": "Line number to start reading from (1-indexed, default: 1); negative reads the last N lines",
-      "limit": "Maximum number of lines to read (default: 2000, max: 2000). Reads are additionally capped at a ~100K-character budget with a next_offset continuation."
+      "offset": "Line number to start reading from (1-indexed); negative reads the last N lines",
+      "limit": "Maximum number of lines to read. Reads are additionally capped at a ~100K-character budget with a next_offset continuation."
     }
   },
   "write_file": {
@@ -202,13 +205,13 @@
       "path": "需要执行编辑的文件路径。",
       "old_string": "文件中需要被查找并替换的原始精确文本。除非显式设置 replace_all=true，否则该文本在文件中必须唯一存在。建议包含上下文前后行以确保定位唯一性。",
       "new_string": "替换后的新文本内容（必须与 old_string 不同）。传入空字符串 '' 表示直接删除匹配到的原始文本。",
-      "replace_all": "是否替换文件中匹配到的所有文本实例（默认值为 false，默认要求匹配必须全局唯一）。"
+      "replace_all": "替换全部匹配项，而不是要求匹配必须唯一。"
     },
     "params_en": {
       "path": "File path to edit.",
       "old_string": "Exact text to find and replace. Must be unique in the file unless replace_all=true. Include surrounding context lines to ensure uniqueness.",
       "new_string": "Changed replacement text; it must differ from old_string. Pass empty string '' to delete the matched text.",
-      "replace_all": "Replace all occurrences instead of requiring a unique match (default: false)"
+      "replace_all": "Replace all occurrences instead of requiring a unique match"
     }
   },
   "search_files": {
@@ -334,20 +337,29 @@
     "description": "检索或读取此前的 Hermes 对话（FTS5），或在单个会话内滚动浏览。按参数分五种用法：query 为发现式（匹配度最高的 N 个会话，首条完整展开）；session_id 加 around_message_id 为滚动（定位点附近的若干条消息）；query 加 session_id 为在该会话的压缩血脉内检索（返回匹配消息及其 id，可据此滚动）；只给 session_id 为读整个会话——`@session:<profile>/<id>` 链接即按此解析（在 / 处切成 profile 与 id）；不给参数为浏览最近会话。结果取自数据库真实消息，不经语言模型。只检索对话历史——用户已给出直接来源（URL、文件、联系人、在用系统）时先查那个，绝不能仅凭历史就断定「找不到」。适用于「X 那件事我们怎么处理的」「Y 停在哪一步」这类问题。向用户指路某个会话时，把它的 link 值原样写出（会渲染成带标题的链接）。",
     "params": {
       "query": "检索词（发现式）。在历史会话中查找的关键词、短语或布尔表达式。配合 session_id 时，改为在该会话的压缩血脉内检索。不传则浏览最近会话。",
-      "limit": "返回会话的最大数量。发现式默认 3；浏览或无参数默认 10；上限 10。话题可能横跨多个会话、需要挑一个细看时，把发现式调到 5 到 10。",
-      "session_id": "要滚动、检索或读取的会话。用此前发现式调用返回的 session_id。配合 around_message_id 为滚动；配合 query 为在其压缩血脉内检索，每条命中的 session_id 即可滚动的那个。"
+      "limit": "返回会话的最大数量。发现式默认 3；浏览或无参数默认 10。话题可能横跨多个会话、需要挑一个细看时，把发现式调到 5 到 10。",
+      "session_id": "要滚动、检索或读取的会话。用此前发现式调用返回的 session_id。配合 around_message_id 为滚动；配合 query 为在其压缩血脉内检索，每条命中的 session_id 即可滚动的那个。",
+      "sort": "只在探查形态下生效。在 FTS5 排序之上叠加的时间倾向：省略表示只看相关度（探索性回忆）；『newest』用于「上次我们说到哪了」；『oldest』用于「这件事一开始是怎么起的」。",
+      "detail": "只在探查形态下生效。『adaptive』把排名第一的结果完整展开，其余结果只返回精确命中的那条消息；『full』为每个结果都返回首尾两条消息以及完整的命中窗口。",
+      "after": "只在探查形态下生效。会话开始时间的下界（含该时刻）。可写 ISO 日期或日期时间（如 2026-06-01），也可写相对时长（7d、24h、2w 表示最近 N 天内）。仅当用户点明时间范围时才使用。sort 只是排序倾向，不是时间边界。",
+      "before": "只在探查形态下生效。会话开始时间的上界（不含该时刻）。可写 ISO 日期或日期时间（只写日期时按当天 UTC 零点），也可写相对时长（7d 表示早于一周前）。仅当用户点明时间范围时才使用。",
+      "exclude_session_ids": "只在探查形态下生效。本次任务中已经查过的会话编号。这些会话及其派生会话会被排除，使后续查询继续向外探查，而不是重复命中同一处。",
+      "around_message_id": "只在滚动形态下生效。以此消息编号为中心取窗口——可用探查结果里的 match_message_id，也可用上一次窗口中的任一编号。",
+      "window": "只在滚动形态下生效。锚点两侧各返回多少条消息（锚点本身总是包含）。",
+      "role_filter": "可选。要包含的角色，用英文逗号分隔。探查形态默认『user,assistant』（工具输出通常是噪音）。传『user,assistant,tool』可包含工具输出（用于排查工具行为），传『tool』则只搜工具输出。",
+      "profile": "可选。从另一个 Hermes 配置档的数据库读取会话（只读）。解析 `@session:<配置档>/<编号>` 链接时使用：把配置档那一段传到这里，会话编号传 session_id。省略则用当前配置档。"
     },
     "params_en": {
       "query": "Search query (discovery shape). Keywords, phrases, or boolean expressions to find in past sessions. With session_id, searches inside that session's compression lineage. Omit to browse recent sessions. Ignored when session_id + around_message_id are set (scroll shape).",
-      "limit": "Max sessions to return. Discovery defaults to 3; browse/no-args defaults to 10. Max 10. Bump discovery to 5–10 when the topic likely spans several sessions and you want to pick the right one to scroll into.",
+      "limit": "Max sessions to return. Discovery defaults to 3; browse/no-args defaults to 10. Bump discovery to 5–10 when the topic likely spans several sessions and you want to pick the right one to scroll into.",
       "sort": "Discovery shape only. Temporal bias on top of FTS5 ranking: omit for relevance-only (exploratory recall), 'newest' for \"where did we leave X\", 'oldest' for \"how did X start\".",
-      "detail": "Discovery shape only. 'adaptive' (default) fully hydrates the top-ranked result and returns only the exact anchor message for lower-ranked results. 'full' returns bookends and the complete anchored window for every result.",
+      "detail": "Discovery shape only. 'adaptive' fully hydrates the top-ranked result and returns only the exact anchor message for lower-ranked results. 'full' returns bookends and the complete anchored window for every result.",
       "after": "Discovery shape only. Inclusive lower bound on session start time. ISO date/datetime (e.g. 2026-06-01) or relative duration (7d, 24h, 2w = within the last N). Use only when the user names a time frame. sort is a ranking bias, not a bound.",
       "before": "Discovery shape only. Exclusive upper bound on session start time. ISO date/datetime (a date-only value is midnight UTC that day) or relative duration (7d = older than a week). Use only when the user names a time frame.",
-      "exclude_session_ids": "Discovery shape only. Session ids already inspected this task. Those sessions and their lineage are omitted so a later query explores instead of repeating the same hit. Cap 20.",
+      "exclude_session_ids": "Discovery shape only. Session ids already inspected this task. Those sessions and their lineage are omitted so a later query explores instead of repeating the same hit.",
       "session_id": "Session to scroll, search, or read. Use the session_id returned from a prior discovery call. With around_message_id: scroll. With query: search its compression lineage; each hit's session_id is the one to scroll. Alone: read it whole.",
       "around_message_id": "Scroll shape. Message id to center the window on — use match_message_id from a discovery result, or any id from a prior window.",
-      "window": "Scroll shape only. Messages to return on each side of the anchor (anchor itself always included). Clamped to [1, 20]. Default 5.",
+      "window": "Scroll shape only. Messages to return on each side of the anchor (anchor itself always included).",
       "role_filter": "Optional. Comma-separated roles to include. Discovery defaults to 'user,assistant' (tool output is usually noise). Pass 'user,assistant,tool' to include tool output (debugging tool behaviour) or 'tool' to search tool output only.",
       "profile": "Optional. Read sessions from another Hermes profile's database (read-only). Use when resolving an `@session:<profile>/<id>` link: pass the profile segment here with session_id as the id segment. Omit to use the current profile."
     }
@@ -436,11 +448,12 @@
     "en": "Track a task list for multi-step work (3+ steps). Use for complex tasks with 3+ steps or when the user provides multiple tasks. For 'all N items' tasks, enumerate every instance as its own checklist item so none are silently dropped. Call with no parameters to read the current list.\nList order is priority. Only ONE item in_progress at a time. Break large phases into subtasks via parent. Mark an item completed only after the work is verified done, never based on intent. If something fails, cancel it and add a revised item. Always returns the full current list.",
     "description": "跟踪与推进复杂多步骤任务（3 个步骤及以上）的实施进度列表。当任务包含 3 个以上阶段或用户一次性下达多项指令时必须使用本工具。对于“处理全部 N 项”的任务，必须将每一个具体实例单独列为清单项，避免被悄悄漏掉任何一项。不传参数调用时用于读取当前任务列表。\n\n【执行纪律】：列表顺序即为优先级；同一时刻仅允许一项任务处于进行中 in_progress 状态；通过 parent 字段将庞大阶段拆解为子任务；必须在实际测试验证通过后才能标记为完成，绝不能凭感觉以为写完了就提前打勾 completed；若某步骤失败，将其置为已取消 cancelled并追加修正项。",
     "params": {
-      "todos": "需要写入或更新的任务项列表。"
+      "todos": "需要写入或更新的任务项列表。",
+      "merge": "true：按编号更新已有条目，并新增条目。false：用一份全新的清单替换整个列表。"
     },
     "params_en": {
       "todos": "Task items to write.",
-      "merge": "true: update existing items by id, add new ones. false (default): replace the entire list with a fresh plan."
+      "merge": "true: update existing items by id, add new ones. false: replace the entire list with a fresh plan."
     }
   },
   "gui_tour": {
@@ -448,7 +461,7 @@
     "description": "在桌面界面执行引导式导览：调暗屏幕、高亮元素、附加带标题的浮层说明。范围：'app'（Hermes 本身）或 'preview'（预览窗格中的页面）。想大致浏览整个应用，一次调用即可：action='start' 不传步骤，运行内置导览（preset 取 'quick' 或 'full'，默认 full）。自定义导览时先调 action='targets'——优先选标记为 stable:true 的目标（其选择器在重渲染后仍有效）；某个目标不再匹配时重新扫描。随后用 action='show' 逐条讲解（每次一个高亮，替换上一个，配合一条对话消息），或用 action='start' 加步骤交给用户自行翻页（用户可点上一页/下一页，'next'/'prev' 也能翻页）。'stop' 清除。适用于「某个功能怎么用」「某个东西在哪里」这类讲解。",
     "params": {
       "action": "向导操作指令（start 启动、targets 获取可选元素选择器、show 展示单个步骤高亮气泡、stop 结束清除、next 下一步、prev 上一步）。",
-      "surface": "引导的目标界面范围（'app' 客户端自身界面，或 'preview' 右侧预览面板），默认为 'app'。",
+      "surface": "『app』或『preview』。",
       "selector": "show 操作时需要高亮的目标元素选择器（建议从 targets 中选取 stable 标记项；省略时在屏幕中央展示说明浮窗）。",
       "title": "show 操作时弹出气泡的标题文字。",
       "text": "show 操作时弹出气泡的正文说明。",
@@ -459,7 +472,7 @@
     },
     "params_en": {
       "action": "start alone runs the built-in tour; targets first for custom steps.",
-      "surface": "'app' (default) or 'preview'.",
+      "surface": "'app' or 'preview'.",
       "selector": "show: selector from targets (prefer stable). Omit = centered narration.",
       "title": "show: popover title.",
       "text": "show: popover body.",
@@ -475,12 +488,12 @@
     "params": {
       "text": "需要转换为语音的纯文本内容。系统会自动依据提供方的单次字符上限进行平滑分块处理（如 OpenAI 上限 4096 字符、xAI 上限 15000 字符、MiniMax 上限 10000 字符），长文本会自动按顺序分段合成，绝不静默截断。",
       "output_path": "可选的自定义音频输出文件物理绝对路径。省略时默认保存至系统音频缓存目录。",
-      "speed": "语音播放速度倍率（浮点数）。1.0 为正常语速，0.5 为慢速（适合语言学习），2.0 为快速。有效取值范围为 0.25 到 4.0。",
+      "speed": "播放速度倍数。1.0 为正常，0.5 为很慢（用于语言学习），2.0 为快。会覆盖 config.yaml 里配置的速度。",
       "instructions": "可选的声音情绪与语调指导提示词（例如 '用沉稳、严谨且温和的语气播报'）。支持的声音引擎会自动遵循该指示。"
     },
     "params_en": {
       "text": "The text to convert to speech. Provider-specific per-request character caps apply automatically (OpenAI 4096, xAI 15000, MiniMax 10000, ElevenLabs 5k-40k depending on model); longer input is split into ordered chunks without silent truncation.",
-      "speed": "Playback speed multiplier. 1.0 = normal, 0.5 = very slow (language learning), 2.0 = fast. Range: 0.25-4.0. Overrides the speed configured in config.yaml.",
+      "speed": "Playback speed multiplier. 1.0 = normal, 0.5 = very slow (language learning), 2.0 = fast. Overrides the speed configured in config.yaml.",
       "instructions": "Optional voice-design guidance: tone, emotion, pacing, accent, whispering, impressions (e.g. 'Speak in a cheerful, excited whisper'). Forwarded to the OpenAI backend (gpt-4o-mini-tts and OpenAI-compatible voice-design servers). Silently ignored by backends that don't support it."
     }
   },
@@ -507,29 +520,30 @@
     "params_en": {
       "video_url": "Video URL (http/https) or local file path to analyze.",
       "question": "Your specific question about the video. The AI will describe what happens in the video and answer your question."
-    }
+    },
+    "description": "用多模态模型分析来自网址或本地路径的视频：把视频送给具备视频理解能力的模型（例如 Gemini）进行理解。"
   },
   "web_search": {
-    "en": "Search the web: returns titles, URLs and snippets (5 by default). Read pages with web_extract. The query is passed through to the configured backend, so operators such as site:domain, filetype:pdf, intitle:word, -term, and \"exact phrase\" may work when the backend supports them.",
-    "description": "在互联网上检索信息：返回标题、网址与摘要（默认 5 条）。需要读页面正文请用 web_extract。检索词会原样传给配置的检索后端，因此后端支持时可用 site:域名、filetype:pdf、intitle:词、-排除词、\"精确短语\" 等语法。",
+    "en": "Search the web: returns titles, URLs and snippets. Read pages with web_extract. The query is passed through to the configured backend, so operators such as site:domain, filetype:pdf, intitle:word, -term, and \"exact phrase\" may work when the backend supports them.",
+    "description": "在互联网上检索信息：返回标题、网址与摘要。需要读页面正文请用 web_extract。检索词会原样传给配置的检索后端，因此后端支持时可用 site:域名、filetype:pdf、intitle:词、-排除词、\"精确短语\" 等语法。",
     "params": {
       "query": "需要查询的搜索关键词文本，可包含底层检索服务支持的高级搜索语法（如 site:域名、filetype:pdf、\"精确短语\" 等）。",
-      "limit": "单次允许返回的最大搜索结果条数（默认 5 条，取值范围 1 到 100）。"
+      "limit": "最多返回的结果条数。"
     },
     "params_en": {
       "query": "The search query to look up on the web. You may include backend-supported operators such as site:example.com, filetype:pdf, intitle:word, -term, or \"exact phrase\".",
-      "limit": "Maximum number of results to return. Defaults to 5."
+      "limit": "Maximum number of results to return."
     }
   },
   "web_extract": {
     "en": "Extract content from web page URLs. Returns clean page content in markdown/text (no LLM summarization — fast). Also works with PDF URLs (arxiv papers, documents) — pass the PDF link directly. Pages within the char budget (default 15000) return whole; larger pages return a head+tail window with a footer telling you the full text's saved file path and the read_file call to page through the omitted middle. Inline images appear as [IMAGE: alt] placeholders; real image URLs are kept as links. If a URL fails, times out, or needs JS, login or clicks, use a browser tool instead.",
     "description": "从网页链接提取正文内容。返回干净的 Markdown 或纯文本（不经大模型压缩，速度快）。也支持 PDF 链接（学术论文、文档），直接传 PDF 地址即可。在字数预算内（默认 15000）的页面整篇返回；超出时返回首尾窗口，并在末尾说明完整正文的保存路径与翻页读取的方法。页面内嵌图片显示为 [IMAGE: 替代说明] 占位符，真实图片链接保留为可用链接。若链接抓取失败、超时，或页面需要 JavaScript、登录、点击，请改用浏览器工具。",
     "params": {
-      "urls": "需要提取正文内容的网页链接列表（单次调用最多支持传入 5 个链接）。",
+      "urls": "要提取内容的网址列表。",
       "char_limit": "单次返回的最大字数限制（默认为 15000 字符，最低 2000 字符）。针对长篇深度文章可适度调高此参数以获取更完整的内容。"
     },
     "params_en": {
-      "urls": "List of URLs to extract content from (max 5 URLs per call)",
+      "urls": "List of URLs to extract content from",
       "char_limit": "Optional per-page character budget sent back (default 15000). Pages larger than this are head+tail truncated with the full text stored to disk. Raise it when you need more of a long page inline."
     }
   },
@@ -558,14 +572,14 @@
       "params": "该方法专用的参数，以 JSON 对象传入。方法不需要参数时省略或传 {}。",
       "target_id": "可选。来自 Target.getTargets 结果中的目标或标签页编号（每项的 'targetId'）。用于顶层标签页范围内的页面级方法。与 frame_id 互斥。",
       "frame_id": "可选。来自 browser_snapshot.frame_tree.children[] 中 is_oopif=true 的跨进程内嵌框架编号。设置后会把调用转交给 CDP 监管进程为该框架维持的活动会话。在跨源内嵌框架内执行 Runtime.evaluate 时必须使用，在 Browserbase 上尤其如此，因为每次调用新建的 CDP 连接跟不上签名地址的轮换。同源内嵌框架则改用顶层页面 Runtime.evaluate 中的父级 contentWindow/contentDocument。",
-      "timeout": "超时秒数（默认 30，最大 300）。"
+      "timeout": "超时秒数。"
     },
     "params_en": {
       "method": "CDP method name, e.g. 'Target.getTargets', 'Runtime.evaluate', 'Page.handleJavaScriptDialog'.",
       "params": "Method-specific parameters as a JSON object. Omit or pass {} for methods that take no parameters.",
       "target_id": "Optional. Target/tab ID from Target.getTargets result (each entry's 'targetId'). Use for page-level methods at the top-level tab scope. Mutually exclusive with frame_id.",
       "frame_id": "Optional. Out-of-process iframe (OOPIF) frame id from Page.getFrameTree. When set, routes the call through the CDP supervisor's live session for that iframe. Essential for Runtime.evaluate inside cross-origin iframes, especially on Browserbase where fresh per-call CDP connections can't keep up with signed URL rotation. For same-origin iframes, use parent contentWindow/contentDocument from Runtime.evaluate at the top-level page instead.",
-      "timeout": "Timeout in seconds (default 30, max 300)."
+      "timeout": "Timeout in seconds."
     }
   },
   "browser_dialog": {
@@ -573,70 +587,14 @@
     "description": "接受或关闭阻塞页面的浏览器原生对话框（alert、confirm、prompt）。\n\n**操作步骤：** 当页面被 CDP 监管进程捕获的原生对话框阻塞时，调用本工具，传入 ``action='accept'`` 或 ``action='dismiss'``。\n\n**输入型对话框：** 传 ``prompt_text`` 提供应答字符串。对 alert、confirm、beforeunload 无效。\n\n**多个对话框：** 若排队的对话框不止一个（少见，出现在第一个尚未关闭时又弹出第二个的情况），用 ``dialog_id`` 指定（出错时会列出候选编号）。\n\n**可用条件：** 仅在接入 CDP 端点时提供，包括通过 ``/browser connect`` 连接的本地 Chromium 系浏览器，或 config.yaml 中配置的 ``browser.cdp_url``。",
     "params": {
       "action": "'accept' 表示点击确定，或返回输入的文本；'dismiss' 表示点击取消，prompt() 返回空值。对 ``beforeunload`` 对话框：'accept' 允许离开页面，'dismiss' 留在当前页面。",
-      "prompt_text": "``prompt()`` 对话框的应答字符串。对其他类型无效。默认为空字符串。",
+      "prompt_text": "``prompt()`` 类型对话框的应答字符串。其他对话框类型忽略该项。",
       "dialog_id": "要响应的对话框，取自上一次调用列出的候选编号。仅在多个对话框排队时需要。",
       "frame_id": "可选。来自 Page.getFrameTree 的跨进程内嵌框架编号。设置后会把调用转交给 CDP 监管进程为该框架维持的活动会话。在跨源内嵌框架内执行 Runtime.evaluate 时必须使用，在 Browserbase 上尤其如此，因为每次调用新建的 CDP 连接跟不上签名地址的轮换。同源内嵌框架则改用顶层页面 Runtime.evaluate 中的父级 contentWindow/contentDocument。"
     },
     "params_en": {
       "action": "'accept' clicks OK / returns the prompt text. 'dismiss' clicks Cancel / returns null from prompt(). For ``beforeunload`` dialogs: 'accept' allows the navigation, 'dismiss' keeps the page.",
-      "prompt_text": "Response string for a ``prompt()`` dialog. Ignored for other dialog types. Defaults to empty string.",
+      "prompt_text": "Response string for a ``prompt()`` dialog. Ignored for other dialog types.",
       "dialog_id": "Specific dialog to respond to, from the candidate ids a previous call listed. Required only when multiple dialogs are queued."
-    }
-  },
-  "feishu_doc_read": {
-    "en": "Read the full content of a Feishu/Lark document as plain text. Useful when you need more context beyond the quoted text in a comment.",
-    "description": "以纯文本形式读取飞书（Lark）文档的完整内容。需要超出评论中引用片段的更多上下文时使用。",
-    "params": {
-      "doc_token": "文档标识（取自文档网址或评论上下文）。"
-    },
-    "params_en": {
-      "doc_token": "The document token (from the document URL or comment context)."
-    }
-  },
-  "feishu_drive_list_comments": {
-    "en": "List comments on a Feishu document. Use is_whole=true to list whole-document comments only.",
-    "description": "列出飞书文档上的评论。is_whole=true 时只列出全文评论。",
-    "params": {
-      "is_whole": "设为 true 时只返回全文评论。",
-      "page_size": "每页返回的评论条数（最多 100）。"
-    },
-    "params_en": {
-      "is_whole": "If true, only return whole-document comments.",
-      "page_size": "Number of comments per page (max 100)."
-    }
-  },
-  "feishu_drive_list_comment_replies": {
-    "en": "List all replies in a comment thread on a Feishu document.",
-    "description": "列出飞书文档某条评论下的全部回复。",
-    "params": {
-      "comment_id": "要列出回复的评论标识。",
-      "page_size": "每页返回的回复条数（最多 100）。"
-    },
-    "params_en": {
-      "comment_id": "The comment ID to list replies for.",
-      "page_size": "Number of replies per page (max 100)."
-    }
-  },
-  "feishu_drive_reply_comment": {
-    "en": "Reply to a local comment thread on a Feishu document. Use this for local (quoted-text) comments. For whole-document comments, use feishu_drive_add_comment instead.",
-    "description": "回复飞书文档上的局部评论。用于局部（引用文本）评论。全文评论请改用 feishu_drive_add_comment。",
-    "params": {
-      "comment_id": "要回复的评论标识。",
-      "content": "回复正文（仅纯文本，不支持 markdown）。"
-    },
-    "params_en": {
-      "comment_id": "The comment ID to reply to.",
-      "content": "The reply text content (plain text only, no markdown)."
-    }
-  },
-  "feishu_drive_add_comment": {
-    "en": "Add a new whole-document comment on a Feishu document. Use this for whole-document comments or as a fallback when reply_comment fails with code 1069302.",
-    "description": "在飞书文档上新增一条全文评论。用于全文评论，或在 reply_comment 返回错误码 1069302 时作为替代方式。",
-    "params": {
-      "content": "评论正文（仅纯文本，不支持 markdown）。"
-    },
-    "params_en": {
-      "content": "The comment text content (plain text only, no markdown)."
     }
   },
   "image_generate": {
@@ -699,37 +657,15 @@
       "resolution": "Output resolution."
     }
   },
-  "x_search": {
-    "en": "Search X (Twitter) posts, profiles and threads via xAI's built-in X Search. Read-only discovery only: use this for current discussion, reactions, or claims on public X rather than general web pages. Do not use it to post, reply, like, DM, upload media, delete, or inspect the user's authenticated X account — those require a separate authenticated X API surface outside this tool. Available when xAI credentials are configured (SuperGrok OAuth or XAI_API_KEY).",
-    "description": "通过 xAI 内置的 X 搜索检索 X（推特）上的帖子、账号与讨论串。仅用于只读检索：适合了解公开 X 上的当前讨论、反应或说法，不用于一般网页。不要用它发帖、回复、点赞、私信、上传媒体、删除内容或查看用户已认证的 X 账号，这些操作需要本工具之外的独立认证接口。仅在配置了 xAI 凭据（SuperGrok 授权或 XAI_API_KEY）时可用。",
-    "params": {
-      "query": "要在 X 上查什么。",
-      "allowed_x_handles": "可选。仅纳入这些 X 账号（最多 10 个）。",
-      "excluded_x_handles": "可选。排除这些 X 账号（最多 10 个）。",
-      "from_date": "可选。起始日期，格式 YYYY-MM-DD。",
-      "to_date": "可选。结束日期，格式 YYYY-MM-DD。",
-      "enable_image_understanding": "是否让 xAI 分析匹配到的 X 帖子所附图片。",
-      "enable_video_understanding": "是否让 xAI 分析匹配到的 X 帖子所附视频。"
-    },
-    "params_en": {
-      "query": "What to look up on X.",
-      "allowed_x_handles": "Optional list of X handles to include exclusively (max 10).",
-      "excluded_x_handles": "Optional list of X handles to exclude (max 10).",
-      "from_date": "Optional start date in YYYY-MM-DD format.",
-      "to_date": "Optional end date in YYYY-MM-DD format.",
-      "enable_image_understanding": "Whether xAI should analyze images attached to matching X posts.",
-      "enable_video_understanding": "Whether xAI should analyze videos attached to matching X posts."
-    }
-  },
   "manage_connections": {
     "description": "把用户连接到应用。目标分两类：托管连接器账户（Gmail、Notion 等，经工具网关提供），以及随附目录中的本地 MCP 服务器。目标放在 connectors 里：裸名字或 {\"name\": \"gmail\"} 表示托管连接器账户；{\"name\": \"linear\", \"mcp\": true} 表示本地 MCP 服务器。许多名字两边都有，以用户自己的说法为准。只有用户明确要求 MCP 服务器、本地服务器或安装时，才传 \"mcp\": true；否则按托管连接器处理。'connect' 与 'reconnect' 是托管侧动作；'install'、'enable'、'authorize' 是 MCP 侧动作。目标属于另一侧时请求会被拒绝，并给出能生效的那次调用。\n\n托管侧动作：'display' 仅在桌面端可用（其他场合返回状态），列出全部连接器并等待用户点继续（300 秒）；要推荐的目标放进 connectors。返回 connected/newly_connected（可能含 timed_out）；用户已经看到列表，不要重复朗读。'connect' 用于用户点名的应用。'status' 列出连接器及各自连接状态；'connect' 为指定连接器发起授权；'reconnect' 逐个检查、只修复未连接的（'force': true 连正常的也重来，用于切换账户）。同一应用的第二个账户用 'connect' 加新的 'alias'：从用户话里挑一个简短的小写名字（如 'work'），拿不准就问。'status' 会列出每个连接器的账户；'rename' 给账户命名或改名。一次调用可传多个目标。\n\n在桌面端、终端界面与交互式命令行里，本调用会显示一张卡片，阻塞到所有应用连接完成、跳过或超时；结果的每个目标标为 connected / skipped / not_connected，不带链接。没有卡片的场合（单次运行、定时任务、消息平台），结果会为每个应用给出 connect_url，由用户自己在浏览器打开（绝不要代开）；请用户处理完告知，再查 'status'。托管连接器的工具调用返回 CONNECTION_REQUIRED 时，改用 'connect'。\n\nMCP 侧动作（每个目标都必须带 \"mcp\": true）：'install' 加入目录条目，'enable' 重新启用已被禁用的服务器，'authorize' 执行其 OAuth。它们会向用户显示审批卡片并阻塞到有结果。绝不要手工编辑 mcp_servers 配置——一律用本工具。用户在卡片上跳过或超时后，不要自行再问：不带该应用继续，或在对话里问一次。用户之后再次提到同一应用不算重复询问，照做。已连接的服务器，其工具名在结果里给出，可立即通过 tool_describe/tool_call 调用。没有卡片的场合 MCP 目标立即执行，结果说明发生了什么，并在需要时给出链接。本工具不能断开、删除或撤销账户——这刻意留给用户本人。被问到时如实说明，并指引用户去 Nous Portal（所在组织的连接器页面）或桌面端。",
     "params": {
-      "action": "默认 status。connect、reconnect 与 rename 只接受托管连接器的名字。install、enable、authorize 只接受带 mcp:true 的目标。",
+      "action": "connect、reconnect 与 rename 只接受托管连接器的 slug；install、enable 与 authorize 只接受 mcp:true 的目标。",
       "connectors": "目标列表。除 status 与 display 外每个动作都必填（例如 [\"gmail\", {\"name\": \"linear\", \"mcp\": true}]）；status 时可作筛选条件。裸名字表示托管连接器，因此 MCP 服务器必须用对象形式并带 \"mcp\": true。",
       "force": "仅 reconnect 使用：即使应用已连接也重新发起授权（用于切换账户）。"
     },
     "params_en": {
-      "action": "Defaults to status. connect, reconnect and rename take hosted connector slugs only; install, enable and authorize take mcp:true targets only.",
+      "action": "connect, reconnect and rename take hosted connector slugs only; install, enable and authorize take mcp:true targets only.",
       "connectors": "Targets. REQUIRED for every action but status and display (e.g. [\"gmail\", {\"name\": \"linear\", \"mcp\": true}]); optional filter for status.",
       "force": "reconnect only: restart the authorization even if the app is connected (account switch)."
     },
@@ -744,6 +680,37 @@
       "items": "install only: the catalog items to offer, one card row each.",
       "reason": "install only: one line on why these are offered."
     },
+    "params": {
+      "kind": "仅搜索时有效：把结果限定为插件或技能。",
+      "query": "仅搜索时有效：用于匹配的词；留空则列出全部插件。",
+      "items": "仅安装时有效：要推荐给用户的目录条目，每条占一行卡片。",
+      "reason": "仅安装时有效：用一句话说明为什么推荐这些。"
+    }
+  },
+  "tool_describe": {
+    "en": "Load the full JSON schemas for tools returned by `tool_search`. Required before `tool_call` if a tool's parameters are unknown. Batch every schema you need into one call.",
+    "description": "加载 `tool_search` 返回的工具的完整 JSON 参数结构（schema）。若不清楚某个工具的参数，调用 `tool_call` 之前必须先调用它。把所有需要的 schema 合并到一次调用里批量取回。",
+    "params_en": {
+      "names": "Exact tool names (as returned by tool_search). A single string is accepted and treated as one name."
+    },
+    "params": {
+      "names": "确切的工具名（以 tool_search 返回的为准）。也可以只传一个字符串，按单个工具名处理。"
+    }
+  },
+  "tool_call": {
+    "en": "Invoke deferred tools: `calls` is an array of {name, arguments}, one entry per invocation (batch independent calls; results come back in order). Arguments match the schema from `tool_describe`; approvals and hooks apply as usual.",
+    "description": "调用延迟加载的工具：`calls` 是一个由 {name, arguments} 组成的数组，每次调用一项（互不依赖的调用可批量提交，结果按顺序返回）。arguments 必须符合 `tool_describe` 取回的 schema；审批与钩子照常生效。",
+    "params_en": {
+      "calls": "One or more independent deferred tool invocations."
+    },
+    "params": {
+      "calls": "一个或多个互不依赖的延迟工具调用。"
+    }
+  },
+  "computer_use": {
+    "en": "Universal desktop control via cua-driver (macOS, Windows, Linux). Works with any tool-capable model (Anthropic, OpenAI, OpenRouter, local vLLM, etc.). Background computer-use: does NOT steal the user's cursor or keyboard focus.",
+    "description": "通过 cua-driver 通用控制桌面（macOS、Windows、Linux 皆可）。适用于任何具备工具调用能力的模型（Anthropic、OpenAI、OpenRouter、本地 vLLM 等）。属于后台计算机操作：不会抢走用户的鼠标指针或键盘焦点。",
+    "params_en": {},
     "params": {}
   }
 }
