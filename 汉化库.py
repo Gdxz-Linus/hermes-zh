@@ -92,6 +92,12 @@ PROMPT_MODULES = (
     "context_compressor_prompt_rules",
     "background_review",
     "curator",
+    # 以下三个是 /plan、/learn、/init 三个命令注入给模型的提示词正文，
+    # 由 cli_commands_mixin.py 的 _queue_prompt_turn 作为普通轮次送入，
+    # 与技能注入同性质。此前一直漏在扫描范围外。
+    "plan_prompt",
+    "learn_prompt",
+    "hermes_cli/init_command",
 )
 
 # ── 提示词锚点：被代码用于解析，不能翻译 ──────────────────────────
@@ -116,7 +122,7 @@ PROMPT_ANCHORS = frozenset({
 })
 
 # 插件工具的判定：这些前缀或名称属于插件层
-PLUGIN_TOOL_PREFIXES = ("openspec_", "ha_")
+PLUGIN_TOOL_PREFIXES = ("openspec_", "ha_", "mobile_")
 PLUGIN_TOOL_NAMES = frozenset({
     "plan_mode",
     "diff_review",
@@ -162,7 +168,11 @@ def save_json(path: Path, data: dict) -> None:
 
 
 def merged_tools() -> dict:
-    """把三张表合并成运行用映射表：自带工具 + 外部插件工具 + 自定义插件工具。"""
+    """把工具表合并成运行用映射表：自带工具 + 外部插件工具。
+
+    自定义插件工具表已删除（自建插件的描述本身即中文，无需中间件替换）。
+    若将来重新引入该表，这里会自动并入，不需要再改。
+    """
     merged = dict(load_json(CORE_TOOLS))
     merged.update(load_json(PLUGIN_TOOLS))
     if CUSTOM_TOOLS.exists():
@@ -202,6 +212,37 @@ def extract_tool_schemas(source: str) -> dict:
         if isinstance(node, ast.Name) and node.id in consts:
             return consts[node.id]
         return None
+
+    # ── 形态二补：add(name, description, ...) 式注册 ──────────────
+    # 有些插件用局部函数 add(name, desc, properties, required, handler) 注册工具。
+    # "add" 这个名字太常见，直接进 _SCHEMA_FUNCS 会把普通数据行也收进来
+    # （实测 skills_guard.py 的 add("too_many_files", "medium", ...) 就是误报），
+    # 所以这里另设一条严格判据：第二参数必须是超过 60 个字符的字符串，
+    # 且首参数是合法工具名。
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or len(node.args) < 2:
+            continue
+        fname = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+        if fname != "add":
+            continue
+        name = resolve(node.args[0])
+        desc = resolve(node.args[1])
+        if not isinstance(name, str) or not isinstance(desc, str) or len(desc) <= 60:
+            continue
+        if not all(ch.islower() or ch.isdigit() or ch == "_" for ch in name):
+            continue
+        out.setdefault(name, {})["description"] = desc
+        if len(node.args) >= 3 and isinstance(node.args[2], ast.Dict):
+            for pk, pv in zip(node.args[2].keys, node.args[2].values):
+                if not (isinstance(pk, ast.Constant) and isinstance(pk.value, str)):
+                    continue
+                if isinstance(pv, ast.Dict):
+                    for kk, vv in zip(pv.keys, pv.values):
+                        if isinstance(kk, ast.Constant) and kk.value == "description":
+                            pdesc = resolve(vv)
+                            if pdesc:
+                                out.setdefault(name, {}).setdefault("params", {})[pk.value] = pdesc
+                            break
 
     for node in ast.walk(tree):
         if not isinstance(node, ast.Dict):
@@ -268,6 +309,45 @@ def extract_tool_schemas(source: str) -> dict:
                         break
             if pdesc:
                 out.setdefault(name, {}).setdefault("params", {})[pk.value] = pdesc
+
+    # ── 形态三：元组列表式定义 ────────────────────────────────────
+    # 有的插件在 register() 里写 definitions = [(name, operation, description, fields, required), ...]，
+    # 再循环调用注册函数。这类定义不在模块级，也不经过 schema 函数，前两种形态都抓不到。
+    # 判据从严，避免把普通数据表当成工具（实测误报来源都是三元组）：
+    #   - 元组必须恰好 5 个元素
+    #   - 首元素是合法工具名（小写字母、数字、下划线）
+    #   - 第二元素是小写的点分操作名（如 calendar.events）
+    #   - 第三元素是超过 60 个字符的说明
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.List, ast.Tuple)):
+            continue
+        for entry in getattr(node, "elts", []):
+            if not isinstance(entry, ast.Tuple) or len(entry.elts) != 5:
+                continue
+            name = resolve(entry.elts[0])
+            operation = resolve(entry.elts[1])
+            desc = resolve(entry.elts[2])
+            if not isinstance(name, str) or not isinstance(desc, str) or len(desc) <= 60:
+                continue
+            if not all(ch.islower() or ch.isdigit() or ch == "_" for ch in name):
+                continue
+            if not isinstance(operation, str) or "." not in operation:
+                continue
+            if not all(ch.islower() or ch.isdigit() or ch in "._" for ch in operation):
+                continue
+            out.setdefault(name, {})["description"] = desc
+            fields = entry.elts[3]
+            if isinstance(fields, ast.Dict):
+                for pk, pv in zip(fields.keys, fields.values):
+                    if not (isinstance(pk, ast.Constant) and isinstance(pk.value, str)):
+                        continue
+                    if isinstance(pv, ast.Dict):
+                        for kk, vv in zip(pv.keys, pv.values):
+                            if isinstance(kk, ast.Constant) and kk.value == "description":
+                                pdesc = resolve(vv)
+                                if pdesc:
+                                    out.setdefault(name, {}).setdefault("params", {})[pk.value] = pdesc
+                                break
     return out
 
 

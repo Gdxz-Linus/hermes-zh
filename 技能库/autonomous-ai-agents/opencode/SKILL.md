@@ -1,81 +1,219 @@
 ---
 name: opencode
-description: "用于向开源 OpenCode CLI 派发独立的代码编写、重构与模块审查任务。"
+description: "用于将编码任务委托给 OpenCode 命令行时，含功能开发与 PR 审查。"
 version: 1.2.0
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos, windows]
 metadata:
   hermes:
-    tags: [opencode, 编码智能体, 任务委托, 代码审查, 智能体协同]
-    category: autonomous-ai-agents
-    related_skills: [claude-code, codex, requesting-code-review]
+    tags: [Coding-Agent, OpenCode, Autonomous, Refactoring, Code-Review]
+    related_skills: [claude-code, codex, hermes-agent]
 ---
 
-# OpenCode CLI 智能体调度技能
+# OpenCode 命令行
 
-## 概述
+把 [OpenCode](https://opencode.ai) 作为由 Hermes 的终端/进程工具调度的自主编码工作单元使用。OpenCode 是一个不绑定特定模型供应商的开源 AI 编码智能体，提供 TUI 与命令行两种界面。
 
-规范在 Hermes 内部调度开源编码智能体 OpenCode CLI（命令行可执行文件为 `opencode`）。将特定的代码编写、架构重构、单测生成与模块审查任务委托给 OpenCode 独立实施，形成主副协同的自动化开发流水线。
+## 何时使用
 
-**核心协同分工**：
-- **主助手（Hermes）**：担任架构规划与主审职责，负责需求梳理、规格拟定、方案制定、物理文件范围划定、真实验证与终审；
-- **委托实施助手（OpenCode）**：担任代码实施角色，负责在指定的目录与参数约束下执行代码修改与定向单元测试。
+- 用户明确要求使用 OpenCode
+- 你希望由一个外部编码智能体来实现／重构／审查代码
+- 你需要可随时查看进度的长时间编码会话
+- 你希望在隔离的工作目录／工作树中并行执行任务
 
----
+## 前置条件
 
-## 一、 核心调度模式
+- 已安装 OpenCode：`npm i -g opencode-ai@latest` 或 `brew install anomalyco/tap/opencode`
+- 已配置认证：`opencode auth login`，或设置供应商环境变量（OPENROUTER_API_KEY 等）
+- 验证：`opencode auth list` 应至少显示一个供应商
+- 代码任务需要 Git 仓库（推荐）
+- 交互式 TUI 会话需要 `pty=true`
 
-### 1. 单次非交互运行模式（`opencode run`，确定性任务首选）
-用于目标明确、无需多轮交互确认的单次修改任务：
+## 可执行文件解析（重要）
 
-```bash
-# 执行单次代码重构任务
-opencode run "为 src/auth.rs 中的接口调用增加超时控制与异常强校验"
+不同的 shell 环境可能解析到不同的 OpenCode 可执行文件。若在你的终端与 Hermes 之间行为不一致，请检查：
 
-# 附带上下文参考文件
-opencode run "严格对照规格说明书实现新模块" -f spec.json -f config.yaml
-
-# 指定特定的模型提供方与模型名称
-opencode run "修复单元测试失败问题" --model openrouter/anthropic/claude-sonnet-4
+```
+terminal(command="which -a opencode")
+terminal(command="opencode --version")
 ```
 
-### 2. 交互式后台会话模式（复杂多步任务）
-当需要进行多轮连续交互或分步迭代确认时，利用后台进程管理工具拉起会话：
+如有需要，显式固定可执行文件路径：
 
-```python
-# 1. 在后台以交互伪终端形式拉起进程
-session = terminal(command="opencode", workdir="D:/project", background=True, pty=True)
-session_id = session["session_id"]
-
-# 2. 向进程提交首轮开发任务指令
-process(action="submit", session_id=session_id, data="重构网络请求模块并补充单测")
-
-# 3. 轮询并查验任务执行日志
-process(action="poll", session_id=session_id)
-process(action="log", session_id=session_id)
-
-# 4. 任务结束安全退出（发送中断信号或强制结束）
-process(action="kill", session_id=session_id)
 ```
-*注意：在 OpenCode 中严禁发送 `/exit`（此命令会被识别为模型选择器，导致界面停止响应），退出必须发送中断信号或调用进程结束指令。*
+terminal(command="$HOME/.opencode/bin/opencode run '...'", workdir="~/project", pty=true)
+```
 
----
+## 一次性任务
 
-## 二、 工程纪律与防错措施
+对范围明确、非交互的任务使用 `opencode run`：
 
-1. **物理文件边界明确**：
-   - 派发指令时必须显式声明允许修改的绝对或相对文件路径，严禁使用“该文件”、“上述代码”等模糊词汇；
-2. **白名单差异核验**：
-   - 任务返回后，主助手必须以任务前批准的清单核对 `git diff --name-only`；
-   - 凡发现未经批准修改的文件，立即调用 `git restore <文件路径>` 执行还原，恢复原状；
-3. **测试范围受控**：
-   - 明确限定：“*仅运行当前单元的定向测试，严禁执行全库编译或全量格式化*”，防止命令超时中断。
+```
+terminal(command="opencode run 'Add retry logic to API calls and update tests'", workdir="~/project")
+```
 
----
+用 `-f` 附加上下文文件：
 
-## 三、 自检核对清单
+```
+terminal(command="opencode run 'Review this config for security issues' -f config.yaml -f .env.example", workdir="~/project")
+```
 
-- [ ] 派发单次任务时是否优先使用了 `opencode run` 非交互模式？
-- [ ] 派发指令中是否指定了明确的目标文件清单与业务验收要求？
-- [ ] 实施完成后是否由主助手亲自审查了 Git 变更差异并确认未发生越权修改？
+用 `--thinking` 显示模型的思考过程：
+
+```
+terminal(command="opencode run 'Debug why tests fail in CI' --thinking", workdir="~/project")
+```
+
+强制指定模型：
+
+```
+terminal(command="opencode run 'Refactor auth module' --model openrouter/anthropic/claude-sonnet-4", workdir="~/project")
+```
+
+## 交互式会话（后台）
+
+对于需要多轮往返的迭代工作，在后台启动 TUI：
+
+```
+terminal(command="opencode", workdir="~/project", background=true, pty=true)
+# Returns session_id
+
+# Send a prompt
+process(action="submit", session_id="<id>", data="Implement OAuth refresh flow and add tests")
+
+# Monitor progress
+process(action="poll", session_id="<id>")
+process(action="log", session_id="<id>")
+
+# Send follow-up input
+process(action="submit", session_id="<id>", data="Now add error handling for token expiry")
+
+# Exit cleanly — Ctrl+C
+process(action="write", session_id="<id>", data="\x03")
+# Or just kill the process
+process(action="kill", session_id="<id>")
+```
+
+**重要：** 不要使用 `/exit`——它不是有效的 OpenCode 命令，反而会打开一个智能体选择对话框。请用 Ctrl+C（`\x03`）或 `process(action="kill")` 退出。
+
+### TUI 快捷键
+
+| 按键 | 作用 |
+|-----|--------|
+| `Enter` | 提交消息（必要时按两次） |
+| `Tab` | 在智能体之间切换（build/plan） |
+| `Ctrl+P` | 打开命令面板 |
+| `Ctrl+X L` | 切换会话 |
+| `Ctrl+X M` | 切换模型 |
+| `Ctrl+X N` | 新建会话 |
+| `Ctrl+X E` | 打开编辑器 |
+| `Ctrl+C` | 退出 OpenCode |
+
+### 恢复会话
+
+退出后 OpenCode 会打印一个会话 ID。按如下方式恢复：
+
+```
+terminal(command="opencode -c", workdir="~/project", background=true, pty=true)  # Continue last session
+terminal(command="opencode -s ses_abc123", workdir="~/project", background=true, pty=true)  # Specific session
+```
+
+## 常用参数
+
+| 参数 | 用途 |
+|------|-----|
+| `run 'prompt'` | 一次性执行后退出 |
+| `--continue` / `-c` | 继续上一次的 OpenCode 会话 |
+| `--session <id>` / `-s` | 继续某个指定会话 |
+| `--agent <name>` | 选择 OpenCode 智能体（build 或 plan） |
+| `--model provider/model` | 强制指定模型 |
+| `--format json` | 机器可读的输出／事件 |
+| `--file <path>` / `-f` | 把文件附加到消息中 |
+| `--thinking` | 显示模型思考块 |
+| `--variant <level>` | 推理强度（high、max、minimal） |
+| `--title <name>` | 为会话命名 |
+| `--attach <url>` | 连接到正在运行的 opencode 服务 |
+
+## 操作流程
+
+1. 确认工具就绪：
+   - `terminal(command="opencode --version")`
+   - `terminal(command="opencode auth list")`
+2. 对范围明确的任务，使用 `opencode run '...'`（无需 pty）。
+3. 对迭代型任务，以 `background=true, pty=true` 启动 `opencode`。
+4. 用 `process(action="poll"|"log")` 监控长任务。
+5. 若 OpenCode 请求输入，通过 `process(action="submit", ...)` 回应。
+6. 用 `process(action="write", data="\x03")` 或 `process(action="kill")` 退出。
+7. 向用户总结文件改动、测试结果与后续步骤。
+
+## PR 审查工作流
+
+OpenCode 内置 PR 命令：
+
+```
+terminal(command="opencode pr 42", workdir="~/project", pty=true)
+```
+
+或者为隔离起见，在临时克隆中审查：
+
+```
+terminal(command="REVIEW=$(mktemp -d) && git clone https://github.com/user/repo.git $REVIEW && cd $REVIEW && opencode run 'Review this PR vs main. Report bugs, security risks, test gaps, and style issues.' -f $(git diff origin/main --name-only | head -20 | tr '\n' ' ')", pty=true)
+```
+
+## 并行工作模式
+
+使用彼此独立的工作目录／工作树以避免冲突：
+
+```
+terminal(command="opencode run 'Fix issue #101 and commit'", workdir="~/.hermes/cache/scratch/issue-101", background=true, pty=true)
+terminal(command="opencode run 'Add parser regression tests and commit'", workdir="~/.hermes/cache/scratch/issue-102", background=true, pty=true)
+process(action="list")
+```
+
+## 会话与成本管理
+
+列出历史会话：
+
+```
+terminal(command="opencode session list")
+```
+
+查看 token 用量与成本：
+
+```
+terminal(command="opencode stats")
+terminal(command="opencode stats --days 7 --models anthropic/claude-sonnet-4")
+```
+
+## 常见陷阱
+
+- 交互式 `opencode`（TUI）会话需要 `pty=true`。`opencode run` 命令不需要 pty。
+- `/exit` 不是有效命令——它会打开智能体选择器。请用 Ctrl+C 退出 TUI。
+- PATH 不一致可能导致选中错误的 OpenCode 可执行文件／模型配置。
+- 若 OpenCode 看起来卡住，先查日志再杀进程：
+  - `process(action="log", session_id="<id>")`
+- 避免在并行的 OpenCode 会话之间共用一个工作目录。
+- 在 TUI 中提交消息时 Enter 可能需要按两次（一次确认文本，一次发送）。
+
+## 验证
+
+冒烟测试：
+
+```
+terminal(command="opencode run 'Respond with exactly: OPENCODE_SMOKE_OK'")
+```
+
+成功判定标准：
+- 输出中包含 `OPENCODE_SMOKE_OK`
+- 命令退出且没有供应商／模型相关报错
+- 对代码任务：预期的文件已被改动且测试通过
+
+## 规则
+
+1. 一次性自动化优先使用 `opencode run`——它更简单，且无需 pty。
+2. 仅在需要迭代时使用交互式后台模式。
+3. 始终把 OpenCode 会话限定在单个仓库／工作目录内。
+4. 对长任务，依据 `process` 日志提供进度更新。
+5. 报告具体结果（改动的文件、测试、遗留风险）。
+6. 用 Ctrl+C 或 kill 退出交互式会话，绝不用 `/exit`。

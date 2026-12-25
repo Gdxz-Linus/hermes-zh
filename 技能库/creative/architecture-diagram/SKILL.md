@@ -1,145 +1,158 @@
 ---
 name: architecture-diagram
-description: "系统架构图设计：生成暗黑专业风格的独立 HTML/SVG 矢量系统架构图与技术拓扑。"
-version: 1.1.0
-author: Hermes Agent
+description: "用于生成暗色主题的 SVG 架构/云/基础设施图并输出为 HTML 时。"
+version: 1.0.0
+author: Cocoon AI (hello@cocoon-ai.com), ported by Hermes Agent
 license: MIT
+dependencies: []
 platforms: [linux, macos, windows]
 metadata:
   hermes:
-    tags: [架构图, SVG, 系统设计, 技术拓扑, 矢量图表, 可视化]
-    category: creative
-    related_skills: [docx, powerpoint]
+    tags: [architecture, diagrams, SVG, HTML, visualization, infrastructure, cloud]
+    related_skills: [concept-diagrams, excalidraw]
 ---
 
-# 系统架构图设计与矢量呈现技能（Architecture Diagram）
+# 架构图技能
 
-## 概述
+生成专业、暗色主题的技术架构图，输出为带内联 SVG 图形的独立 HTML 文件。无需外部工具、无需 API 密钥、无需渲染库 —— 只需写入该 HTML 文件并在浏览器中打开。
 
-生成高质感、暗黑专业风格（Dark-themed）的系统架构图与基础设施拓扑图。产物为包含内联 SVG 矢量的独立 HTML 文件，无需依赖任何第三方外部渲染库或在线服务，离线环境下使用任何现代浏览器即可直接渲染并无损放大。
+## 适用范围
 
-**核心视觉标准**：
-- **暗黑底色与工程网格**：统一采用深邃深蓝底色（Slate-950 `#020617`）配合浅灰网格参考线（`#1E293B`），呈现严谨现代的工程视觉质感；
-- **分层容器架构清晰**：遵循标准分层拓扑（接入层 $\to$ 核心服务层 $\to$ 计算引擎层 $\to$ 存储设施层），避免模块无规则堆砌；
-- **协议与数据流向明确**：连线必须标注通信协议（如 HTTP/gRPC/WebSocket）与数据方向，严禁无标注实线乱穿。
+**最适用于：**
 
-## 适用场景
+- 软件系统架构（前端 / 后端 / 数据库层）
+- 云基础设施（VPC、区域、子网、托管服务）
+- 微服务 / 服务网格拓扑
+- 数据库 + API 映射图、部署图
+- 任何契合暗色网格背景美学的技术基础设施主题
 
-- 软件系统分层架构设计（前端应用、后端集群、数据库分片、缓存网络）；
-- 云原生基础设施拓扑（VPC 网段、负载均衡器、网关、容器编排 Pod 集群）；
-- 微服务调用链与消息总线异步通信拓扑；
-- 技术立项评审、架构设计文档（Design Spec）中的核心技术图表展示。
+**以下类型请优先考虑其他技能：**
 
----
+- 物理、化学、数学、生物或其他科学主题
+- 实体对象（车辆、硬件、解剖结构、剖面图）
+- 平面图、叙事旅程、教学/教科书风格的可视化
+- 手绘白板草图（考虑 `excalidraw`）
+- 动画式解说（考虑动画类技能）
 
-## 一、 系统架构四层标准容器模型
+如果该主题有更专门的技能可用，优先使用它。若都不合适，本技能也可作为通用 SVG 图表的兜底方案 —— 输出只会带下文所述的暗色科技美学。
 
-设计复杂系统时，必须自上而下按照以下四个标准层级容器进行模块划分：
+基于 [Cocoon AI 的 architecture-diagram-generator](https://github.com/Cocoon-AI/architecture-diagram-generator)（MIT）。
 
-1. **第一层：接入与终端层（Client & Gateway Layer）**：
-   - 包含 Web 客户端、移动端 App、CLI 命令行工具、外部第三方调用源以及前置反向代理/API 网关；
-   - 色彩体系：青色系（边框 `#22D3EE`，半透明底色 `rgba(8, 51, 68, 0.4)`）。
-2. **第二层：核心业务与应用服务层（Application Services Layer）**：
-   - 包含微服务集群、业务编排中枢、任务调度守护进程、认证鉴权中心；
-   - 色彩体系：翡翠绿系（边框 `#34D399`，半透明底色 `rgba(6, 78, 59, 0.4)`）。
-3. **第三层：数据传输与协议处理层（Protocol & Middleware Layer）**：
-   - 包含异步消息队列（Kafka/RabbitMQ）、事件总线、RPC 通信中间件、分布式锁管理器；
-   - 色彩体系：琥珀橙系（边框 `#FB923C`，半透明底色 `rgba(251, 146, 60, 0.3)`）。
-4. **第四层：持久化存储与基础设施层（Persistence & Infrastructure Layer）**：
-   - 包含关系型数据库集群、时序数据库、分布式缓存（Redis）、对象存储及物理计算宿主机；
-   - 色彩体系：紫罗兰系（边框 `#A78BFA`，半透明底色 `rgba(76, 29, 149, 0.4)`）。
+## 工作流程
 
----
+1. 用户描述其系统架构（组件、连接、技术）
+2. 按下文的设计系统生成 HTML 文件
+3. 用 `write_file` 保存为 `.html` 文件（例如 `~/architecture-diagram.html`）
+4. 用户在任意浏览器中打开 —— 离线可用，无依赖
 
-## 二、 关键图形绘制技巧（SVG 规范）
+### 输出位置
 
-### 1. 双矩形遮罩技术（防止箭头穿透）
-当组件使用带有半透明色彩的圆角矩形时，背景穿过的连接线箭头容易透视出来导致杂乱。
-- **解决方法**：每个组件绘制两次：
-  1. 先绘制一个完全不透明的深色底矩形（`fill="#0F172A"`）；
-  2. 再在其上方叠加半透明带样式的属性矩形（`fill="rgba(...)" stroke="#..."`）。
-
-### 2. 标准连线与箭头绘制顺序
-- **Z 轴层级顺序**：连接线与箭头必须在组件矩形之前绘制（紧随网格之后），这样连线的端点自然隐入组件节点后方，保持接口边缘干净整齐；
-- **连接线转角**：优先使用横平竖直的正交折线（Orthogonal Lines），避免出现斜插交错的杂乱斜线。
-
----
-
-## 三、 标准 HTML/SVG 架构图模板示例
-
-```html
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8">
-  <title>系统总体技术架构图</title>
-  <style>
-    body {
-      margin: 0;
-      background-color: #020617;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 100vh;
-      font-family: -apple-system, "Microsoft YaHei", sans-serif;
-    }
-    svg {
-      max-width: 100%;
-      height: auto;
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-    }
-    .node-title { font-size: 13px; font-weight: bold; fill: #F8FAFC; }
-    .node-sub { font-size: 10px; fill: #94A3B8; }
-    .edge-label { font-size: 9px; fill: #64748B; background: #020617; }
-  </style>
-</head>
-<body>
-  <svg width="1000" height="600" viewBox="0 0 1000 600" xmlns="http://www.w3.org/2000/svg">
-    <!-- 1. 背景网格定义 -->
-    <defs>
-      <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-        <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1E293B" stroke-width="0.5"/>
-      </pattern>
-      <!-- 箭头定义 -->
-      <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M 0 1 L 8 5 L 0 9 z" fill="#64748B" />
-      </marker>
-    </defs>
-
-    <!-- 背景底层 -->
-    <rect width="1000" height="600" fill="#020617" />
-    <rect width="1000" height="600" fill="url(#grid)" />
-
-    <!-- 2. 连接线（先于组件绘制） -->
-    <path d="M 500 120 L 500 200" fill="none" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow)" />
-    <text x="510" y="165" class="edge-label">HTTP / JSON</text>
-
-    <!-- 3. 组件节点（双矩形遮罩） -->
-    <!-- 接入层节点 -->
-    <g transform="translate(400, 60)">
-      <rect width="200" height="60" rx="8" fill="#0F172A" />
-      <rect width="200" height="60" rx="8" fill="rgba(8, 51, 68, 0.4)" stroke="#22D3EE" stroke-width="1.5" />
-      <text x="100" y="28" text-anchor="middle" class="node-title">API 统一路由网关</text>
-      <text x="100" y="46" text-anchor="middle" class="node-sub">反向代理 / 负载均衡</text>
-    </g>
-
-    <!-- 核心业务服务层节点 -->
-    <g transform="translate(400, 200)">
-      <rect width="200" height="60" rx="8" fill="#0F172A" />
-      <rect width="200" height="60" rx="8" fill="rgba(6, 78, 59, 0.4)" stroke="#34D399" stroke-width="1.5" />
-      <text x="100" y="28" text-anchor="middle" class="node-title">推理编排核心服务</text>
-      <text x="100" y="46" text-anchor="middle" class="node-sub">分布式会话 / 状态机</text>
-    </g>
-  </svg>
-</body>
-</html>
+将图表保存到用户指定的路径，或默认保存到当前工作目录：
+```
+./[project-name]-architecture.html
 ```
 
----
+### 预览
 
-## 四、 交付与自检核对清单
+保存后，建议用户打开它：
+```bash
+# macOS
+open ./my-architecture.html
+# Linux
+xdg-open ./my-architecture.html
+```
 
-- [ ] 是否采用了深色背景网格与明确的分层色彩标识？
-- [ ] 中文标注文字是否清晰无乱码，排版在容器居中呈现？
-- [ ] 各组件之间的连线是否使用了标准的正交折线，并标明了数据流向与网络协议？
-- [ ] 生成的 `.html` 文件能否在本地离线环境下直接使用浏览器正常展示并平滑缩放？
+## 设计系统与视觉语言
+
+### 调色板（语义映射）
+
+使用特定的 `rgba` 填充与十六进制描边对组件进行分类：
+
+| 组件类型 | 填充（rgba） | 描边（Hex） |
+| :--- | :--- | :--- |
+| **前端** | `rgba(8, 51, 68, 0.4)` | `#22d3ee`（cyan-400） |
+| **后端** | `rgba(6, 78, 59, 0.4)` | `#34d399`（emerald-400） |
+| **数据库** | `rgba(76, 29, 149, 0.4)` | `#a78bfa`（violet-400） |
+| **AWS/云** | `rgba(120, 53, 15, 0.3)` | `#fbbf24`（amber-400） |
+| **安全** | `rgba(136, 19, 55, 0.4)` | `#fb7185`（rose-400） |
+| **消息总线** | `rgba(251, 146, 60, 0.3)` | `#fb923c`（orange-400） |
+| **外部** | `rgba(30, 41, 59, 0.5)` | `#94a3b8`（slate-400） |
+
+### 排版与背景
+
+- **字体：** JetBrains Mono（等宽字体），从 Google Fonts 加载
+- **字号：** 12px（名称）、9px（副标签）、8px（标注）、7px（微小标签）
+- **背景：** Slate-950（`#020617`），带 40px 的细微网格图案
+
+```svg
+<!-- Background Grid Pattern -->
+<pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+  <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+</pattern>
+```
+
+## 技术实现细节
+
+### 组件渲染
+
+组件是带 1.5px 描边的圆角矩形（`rx="6"`）。为防止箭头透过半透明填充显示，使用**双矩形遮罩技术**：
+
+1. 绘制不透明背景矩形（`#0f172a`）
+2. 在其之上绘制半透明样式矩形
+
+### 连接规则
+
+- **Z 轴顺序：** 在 SVG 中*尽早*绘制箭头（网格之后），使其渲染在组件框之后
+- **箭头：** 通过 SVG marker 定义
+- **安全流：** 使用玫红色（`#fb7185`）虚线
+- **边界：**
+  - *安全组：* 虚线（`4,4`），玫红色
+  - *区域：* 大虚线（`8,4`），琥珀色，`rx="12"`
+
+### 间距与布局逻辑
+
+- **标准高度：** 60px（服务）；80-120px（大型组件）
+- **垂直间距：** 组件之间至少 40px
+- **消息总线：** 必须放置在服务之间的*间隙*内，而不是与它们重叠
+- **图例位置：** **关键。** 必须放置在所有边界框之外。计算所有边界的最低 Y 坐标，并将图例置于其下方至少 20px 处。
+
+## 文档结构
+
+生成的 HTML 文件采用四部分布局：
+
+1. **页头：** 带脉冲圆点指示器的标题与副标题
+2. **主 SVG：** 位于圆角边框卡片内的图表
+3. **摘要卡片：** 图表下方的三卡片网格，用于呈现高层级细节
+4. **页脚：** 精简元数据
+
+### 信息卡片模式
+
+```html
+<div class="card">
+  <div class="card-header">
+    <div class="card-dot cyan"></div>
+    <h3>Title</h3>
+  </div>
+  <ul>
+    <li>• Item one</li>
+    <li>• Item two</li>
+  </ul>
+</div>
+```
+
+## 输出要求
+
+- **单文件：** 一个自包含的 `.html` 文件
+- **无外部依赖：** 所有 CSS 与 SVG 必须内联（Google Fonts 除外）
+- **无 JavaScript：** 任何动画（如脉冲圆点）均使用纯 CSS 实现
+- **兼容性：** 必须在任何现代 Web 浏览器中正确渲染
+
+## 模板参考
+
+加载完整 HTML 模板以获取确切结构、CSS 与 SVG 组件示例：
+
+```
+skill_view(name="architecture-diagram", file_path="templates/template.html")
+```
+
+该模板包含每种组件类型（前端、后端、数据库、云、安全）的可用示例、箭头样式（标准、虚线、曲线）、安全组、区域边界以及图例 —— 生成图表时将其作为结构参考。

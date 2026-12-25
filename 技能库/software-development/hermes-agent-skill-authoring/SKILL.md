@@ -1,229 +1,214 @@
 ---
 name: hermes-agent-skill-authoring
-description: "用于规范技能编写与准入：执行两阶段查重、功能融合、纯中文编写与触发词定义。"
-version: 2.8.0
+description: "用于在 hermes-agent 仓库内编写 SKILL.md 时：frontmatter 与结构。"
+version: 2.0.0
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos, windows]
 metadata:
   hermes:
-    tags: [技能编写, 技能管理, 查重融合, 触发词规范, 技能准入, hermes-agent]
-    category: software-development
-    related_skills: [requesting-code-review, code-audit]
+    tags: [skills, authoring, hermes-agent, conventions, skill-md]
+    related_skills: [requesting-code-review]
 ---
 
-# Hermes 技能编写与准入管理规范（Skill Authoring & Ingestion）
+# 编写 Hermes-Agent 技能（仓库内）
 
 ## 概述
 
-规范 Hermes 自动化技能（Skill）的创建、外部引入、重构与全生命周期维护。从根本上杜绝“自动生成重复技能”、“随意产生全英文技能”、“未经审查直接安装外部技能”以及“满篇互联网行话套话（如‘对齐’、‘钩子’）”等质量失控问题。
+SKILL.md 可以存在于两处：
 
-**核心铁律**：
-```
-只有完成两阶段深层查重且确无重叠才编写新技能；功能重叠必须合并融合，正本必须为纯正书面中文
-```
+1. **用户本地：** `~/.hermes/skills/<maybe-category>/<name>/SKILL.md` — 个人级，不共享。经由 `skill_manage(action='create')` 创建。
+2. **仓库内（本技能即针对此情形）：** hermes-agent 仓库内的 `skills/<category>/<name>/SKILL.md` 或 `optional-skills/<category>/<name>/SKILL.md` — 提交入库，随包发布。使用 `write_file` + `git add`。`skill_manage(action='create')` 不会写入这棵树。
 
-详细的两阶段查重实操、外部技能融合范例与生硬机器翻译纠正对照见 `references/skill-dedup-and-merge.md`。
+仓库内技能必须满足本仓库的**硬线编写标准**（见 AGENTS.md 中的 “Skill authoring standards (HARDLINE)”——该节是权威依据；本技能是操作层面的逐步指南）。审查者会拒绝违反这些标准的 PR，因此一开始就达标比事后再返工更省事。
 
----
+## 使用时机
 
-## 一、 技能创建法定流程（防重复与纯中文保障）
+- 用户要求你“在这个分支 / 仓库 / 提交里”添加一个技能
+- 你正在提交一段应随 hermes-agent 一同发布的可复用工作流
+- 你正在编辑 `skills/` 或 `optional-skills/` 下已有技能（小改动用 `patch`，重写用 `write_file`；对仓库内技能，`skill_manage` 仍可用于 patch，但不可用于 `create`）
+- 不适用于：`~/.hermes/skills/` 下的个人技能（直接用 `skill_manage` 即可）
 
-当需要将某项成熟的工程方法或业务流程固化为新技能时，必须严格按顺序执行以下四步：
+## 先决定层级：内置（Bundled）还是可选（Optional）
 
-### 第一步：两阶段深层查重（强制执行）
-1. **阶段一（列表粗筛）**：
-   - 必须先调用 `skills_list` 提取当前系统全部技能清单；
-   - 不仅核对名称，更要逐一检索同分类下各技能的 `description` 功能描述；
-2. **阶段二（正文精读）**：
-   - 凡发现业务领域存在重叠可能的既有技能，**必须强制调用 `skill_view(name)` 查阅其完整正本与参考目录**，彻底核实其覆盖的步骤与规则；
-3. **决策分支**：
-   - 若既有技能已覆盖该需求：**坚决不建新技能，直接复用**；
-   - 若既有技能覆盖了部分内容：**执行第二节的“技能融合流程”，严禁另立新项**；
-   - 只有在既有技能完全空白、且具备高度跨会话复用价值时，才准许新建。
+- **内置（`skills/<category>/`）** — 日常高频行为、对多种用户类型广泛有用、占用低。硬性门槛：你能面不改色地说出“会有用户每月在 5 个以上会话中加载它”。
+- **可选（`optional-skills/<category>/`）** — 小众、垂直领域专用（区块链、游戏、金融、单一应用）、周期性作业/任务型技能，或任何偏重的东西。通过 `hermes skills install official/<category>/<skill>` 安装。
 
-### 第二步：标准元数据（Frontmatter）编写规约
-必须以 `---` 开头并闭合，采用规范的 YAML 键值结构：
+**拿不准时，选可选层。** 之后提升层级很容易；降级则是徒增折腾。“凡是需要的人都会觉得有用”是可选层的论据，而非内置层的。
+
+按工具本身是什么来选分类，而不是它感觉像什么（AI 智能体 CLI 归入 `autonomous-ai-agents/`，即便它“感觉像效率工具”）。用 `search_files(pattern='*', target='files', path='skills')` 确认已有分类，不要随意发明新的顶层分类。
+
+**不写路由器 / 索引 / 枢纽型技能。** 核心内容只是一张指向同级技能的路由表的技能，既多引入一次跳转，又重复了同级技能自身的 `When to Use` 触发条件。如果去掉“改用某某技能”这类指引后该技能就是空的，那就不要写它——技能目录与各同级的触发条件已经承担了这项工作。
+
+## 必需的 Frontmatter
+
+校验器的权威依据：`tools/skill_manager_tool.py::_validate_frontmatter`。校验器的硬性要求：
+
+- 以 `---` 作为最前面的字节起始（不得有前导空行）。
+- 在正文之前以 `\n---\n` 收尾。
+- 能解析为 YAML 映射。
+- 存在 `name` 字段。
+- 存在 `description` 字段（校验器上限 1024 字符——但请看下文仓库硬线，那要严格得多）。
+- 收尾 `---` 之后有非空正文。
+
+仓库标准形态（所有字段都应有，即便校验器并不强制）：
 
 ```yaml
 ---
-name: my-skill-name               # 全小写字母与中划线，长度不超过 64 字符
-description: "用于……时，执行……。（严格以触发词开头，前57字符包含场景，总长≤60字符）"
-version: 1.0.0                    # 语义化版本号
-author: Hermes Agent              # 作者标识
-license: MIT                      # 许可证
-platforms: [linux, macos, windows]# 适用的操作系统
+name: my-skill-name               # lowercase, hyphens, ≤64 chars (MAX_NAME_LENGTH)
+description: Concise capability statement, under sixty chars.
+version: 0.1.0                    # semver; new skills start at 0.1.0
+author: Real Name (github-handle), Hermes Agent
+license: MIT
+platforms: [linux, macos, windows]   # audit, don't guess — see Platform Gating
 metadata:
   hermes:
-    tags: [准确标签, 纯中文, 不超过6个]
-    related_skills: [关联技能名]
+    tags: [Short, Descriptive, Tags]
+    related_skills: [other-in-repo-skill]
 ---
 ```
 
-#### `description` 触发词强制规范：
-- **前 57 字符决定触发成败**：系统在每次会话开始时会将 description 截断至 57 字符展示给模型。因此，**必须在前 57 个字符内完整交代触发场景**；
-- **固定祈使句式**：必须以“**用于……时**”、“**当需要……时**”或“**处理……时**”明确开篇；
-- **严禁使用修饰性套话**：严禁出现“强大的”、“高效的”、“完美的”等无意义形容词。
+### `description` 规则（硬线——校验器的 1024 并非标准）
 
-### 第三步：正文纯中文规范
-- 技能的全部正文、操作步骤、自检清单与原则说明，**必须使用标准书面中文撰写**；
-- 命令行指令、代码字面量、系统 API 参数与文件后缀保留原生英文；
-- **坚决杜绝生硬口语与大厂黑话**：
-  - 严禁使用“**钩子**”，统一根据其职能表述为 **“拦截机制”**、**“拦截函数”** 或 **“拦截代码”**；
-  - 严禁滥用“**对齐**”，必须按真实技术动作拆解为 **“保持严格一致”**、**“严格对照 RFC 表格”**、**“参考官方实现”**、**“如实反映实测”** 或 **“靠左/水平居中排列”**；
-  - 严禁滥用“**盘点**”，按真实动作拆解为 **“代码统计分析”**、**“空间占用统计”**、**“查阅支持清单”** 或 **“清点/核对交付成果”**；
-  - **代码与底层系统类文档翻译方法论（突破代码翻译难题）**：
-    - **真实物理动作优先**：将所有抽象术语还原为底层物理动作与数据流向（如说明 Checkpoint 是“执行检查点操作把临时日志写回主数据文件并清空日志”；说明 WAL 是“临时操作日志保留被删数据镜像”；说明 VACUUM 是“重整数据库文件并将多余空闲页真正归还给操作系统”）；
-    - **通俗大白话讲透机理**：杜绝概念堆砌与老旧教材机翻腔，用第一遍就能看懂的自然中文交代因果（如将单步步过/步入/跳出拆解为“执行下一行/跳进函数内部逐行查看/执行完跳出当前函数”；将无头环境改述为“没有图形界面的远程或终端环境”；将调用栈回溯改述为“查看函数调用链路”）；
-    - **保留专业英文标识作为精准锚点**：核心命令、系统参数、数据库指令与国际通用协议代号（如 `Checkpoint`、`WAL`、`Backtrace`、`CDP`、`DAP`、`MSIX`）在首次定义或参数对照表中**自然保留括号英文**，严禁简单粗暴删英文来掩盖糟糕翻译，确保排障时能与系统日志和命令行精准交叉验证；
-    - 严禁出现口语、大厂套话与生造词（如“卡点”改称“问题/延误原因”；“产出”改称“生成/产物”；“由用户拍板”改称“由用户决定”；“走代理”改称“使用代理”；“产物修改时间正在推进”改称“产物文件修改时间不断更新”；杜绝生造“闭环循环图”等晦涩名词，业界公认术语如“PDCA 循环”无需画蛇添足机械翻译；禁用“卫语句”、“圈复杂度”、“沉淀”等）。
+- **≤ 60 字符。** 一句话。以句号结尾。
+- 陈述能力，而非实现，且不要重复技能名或其分类名（索引会在技能上方打印分类）。
+- 不使用营销词汇（“powerful”、“comprehensive”、“seamless”、“advanced”）。
+- 60 是系统提示词技能索引显示的宽度；`skill_manage` 会拒绝超过该长度的新建或变更的 description，索引则会按词边界截断过长的历史 description。
+- 若 description 中含有 `:`，请用双引号包裹，否则 YAML 会把它解析为映射，导致文档生成器崩溃。引号不计入 60 字符。
 
-    - **杜绝以“卡片”统揽一切的生硬直译**：凡由 `MEDIA:` 交付的带下载与预览按钮的文件条目，严禁称为“文件卡片”或“交付文件卡片”，统一规范表述为“文件交付附件”或“可下载文件条目”；系统架构图中的容器统一称为“组件节点”；演示文稿排版统一称为“分栏内容区块”或“要点列表框”；模型文档统一称为“模型技术说明文档”；敏捷看板中统一称为“任务条目”；真实支付场景中明确写为“信用卡”或“支付卡”。
+好：`Track named companies for material news with cited digests.`
+差：`Use when a user asks to monitor named competitors or companies for product launches, pricing changes, funding, ...`（240 字符——审查时会被拒绝）
 
-    - **高频技术词语境化精准翻译铁律（严禁机械词到词硬套）**：
-      - **`hook` 依真实技术动作与语境精准还原**：在命令或工具拦截场景译为“插件拦截”或“拦截代码”；在插件扩展接口计数时译为“扩展点”（如“个扩展点”）；在网关事件生命周期与通配订阅时译为“事件回调”或“订阅……事件”；在 shell 外部脚本时译为“shell 回调脚本”。
-      - **`placeholder` 依所指具体对象精准还原**：历史消息或工具输出截断替换时译为“简短提示”或“简短标记”；文件读取去重时译为“一段简短说明，不再重复内容”；环境变量与模板参数替换时译为“变量引用”或“模板变量/变量名”。
-      - **`budget` 依计量对象精准还原**：对话轮次上限时译为“最多 N 轮 / 轮次用尽”；迭代限制时译为“迭代上限”；单回合耗尽时译为“迭代次数或成本额度已用尽”；文本压缩篇幅分配时译为“摘要篇幅”；终端资源监控面板（如 TUI 的 token 计数面板）译为“用量”；仅在真实财务收支场景保留“经费开支计划”。
-      - **`headless` 依运行形态精准还原**：浏览器后台静默运行场景一律规范表述为“后台运行的浏览器”或“后台运行的 Chromium”。
+### `author` 规则
 
-### 第四步：安全校验与先审后发纪律
-0. **写技能正文时，拦截插件会当场拦住你自己的用词**：`skill_manage` 的写入内容同样过行话扫描，命中《行话参照表》词条或黑话时直接拒绝写入并报出命中的词。遇到拒绝不要反复重试同一段文字，按报出的词逐个换成规范表述后重新提交；写完后用同一套词表自查一遍，比提交后被打回快。
-1. **自动化质量扫描**：由 `skill-guard` 插件执行语言与触发词强校验，排查全部违规词与机翻行话；
-2. **工作区目录层级必须与原版严格对应**：
-   - 技能与工具资产在工作区（如 `<工作目录>\中文技能库\`、`<工作目录>\中文工具库\`）的存储结构，**必须与系统原版目录保持 100% 完全一致的分类层级**（如按 `autonomous-ai-agents/`、`software-development/`、`plugins/openspec/skills/` 等分类子目录归档），严禁扁平杂乱散落；
-3. **工作区暂存与用户首审铁律（严禁擅自提前转正）**：
-   - 技能编写或重构完成后，正本一律首先在工作区完成写盘；
-   - 向用户出具结构化的审查报告（包含触发词、核心规则明细与中英文对照），**严格停在“待用户审核”状态**；
-   - 绝不允许在未经用户审阅同意前擅自覆盖系统正式目录；
-4. **经明确授权后执行备份转正**：
-   - 仅在用户明确给出“转正”、“确认发布”等肯定指令后，方可启动转正流程；
-   - 转正必须严格执行安全规约：**先将系统原英文目录完整备份至 `<工作目录>\原英文技能备份\`，再覆盖写入系统正式目录，最后调用 `skill_view` 抽检核实生效状态**。
+- **先**署人，再署 “Hermes Agent” 作为次要协作者：`Ben Barclay (benbarclay), Hermes Agent`。
+- 对贡献型技能，绝不可只写 `author: Hermes Agent`——要归功于人而非工具，即使（尤其是）文本是由智能体起草的。
+- 维护者自撰技能：`Teknium (teknium1), Hermes Agent`。
 
----
+### `related_skills` 规则
 
-## 二、 外部技能引入与融合规范
+- 每个条目都必须解析到与你的 PR 相同树状态下的、已存在的**仓库内**技能。不要引用仅处于计划中、位于其他 PR，或只存在于 `~/.hermes/skills/` 的技能。
+- 逐个核验条目：`search_files(pattern='<name>', target='files', path='skills')`（并检查 `optional-skills/`）。
 
-从官方 Hub、ClawHub 或第三方仓库获取外部技能时，**严禁在终端直接使用 `hermes skills install` 盲目安装**。必须执行以下融合流程：
+## 平台门控：审计，不要凭想当然
 
-### 1. 工作区暂存与审查
-- 先将外部技能下载解压至工作区临时目录（如 `<工作目录>\中文技能库\temp\`）；
-- 阅读其 `SKILL.md`，提炼其核心能力与依赖。
+`platforms:` 按宿主操作系统门控加载。依据技能的正文与脚本实际调用了什么来设定：
 
-### 2. 查重比对与宿主定位
-- 调用 `skills_list` 和 `skill_view`，在本地技能库中寻找承接该能力的宿主技能：
-  - 例如：外部文档排版技能应合并入 `chinese-word-format` 或 `docx`；
-  - 外部特定代码重构模式应合并入 `simplify-code`。
+| 技能仅使用…… | `platforms:` |
+|---|---|
+| Hermes 工具 + 标准库 Python + 跨平台 CLI | `[linux, macos, windows]` |
+| bash 管道、`grep`/`awk`/`sed` 链条、heredoc | `[linux, macos]` |
+| `osascript`、`defaults`、`pmset` | `[macos]` |
+| `apt`/`systemctl`/`/proc` | `[linux]` |
 
-### 3. 定向追加与融合
-- **绝不另起炉灶新建技能**；
-- 提取外部技能中具有实际价值的技术参数、特殊算法或数据表格；
-- 使用 `patch` 动作，将其以新的操作小节或参考资料文件（`references/`）形式追加进宿主技能中；
-- 在宿主技能的 `tags` 中补充新场景关键词。
+<!-- no-tmp: ok — 这是技能作者必须避免的反模式命名 -->
+在 `scripts/` 中应搜索的仅 POSIX 信号：`fcntl`、`termios`、`pty`、`os.fork`、`os.killpg`、`signal.SIGKILL`、`os.kill(pid, 0)` 存活性检查、硬编码的 `/tmp` `/proc` `/etc`。默认姿态：先修跨平台（`tempfile.gettempdir()`、`pathlib.Path`、`psutil.pid_exists`）；仅当该依赖确实绑定于特定平台时，才把门控收窄，并在 `## Pitfalls` 中说明理由。
 
-### 4. 纯化验收与上线
-- 对合并后的文档执行词汇扫描，确认彻底清除了所有口语与生硬直译；
-- 将优化后的正式技能部署入系统技能目录，清理工作区临时目录。
+## 篇幅上限
 
-### 5. 技能库资产维护的取长补短双向合并原则（区别于核心代码）
-- **核心代码与系统配置**：追求严格的字节一致，以版本库主分支为准；
-- **技能库完全不同**：技能承载跨会话积累的经验、工作习惯与技术避坑点。不同会话、系统运行环境与工作目录可能各自增补了不同的重要规则；
-- **同步技能严禁单向盲目覆盖**：绝不能直接把旧版工作目录覆盖到系统，也不能单纯把系统版直接冲刷工作目录；
-- **法定双向合并标准流程**：
-  1. 首先备份系统新版（以防丢失最近会话中的微小规则更新）；
-  2. 逐文件比对工作目录与系统版本，各取所长、双向合并，保留双方各自的新增有效规则与避坑说明；
-  3. 执行严格的书面中文审查，彻底清洗残留行话与生硬机翻；
-  4. 将合并优化后的版本同时回写工作目录与系统技能目录，保持双向一致。
+- 完整 SKILL.md：强制 ≤ 100,000 字符（`MAX_SKILL_CONTENT_CHARS`），但目标是**简单技能约 100 行，复杂技能约 200 行**。同级技能多在 8-14k 字符。
+- 体积大或仅特定分支需要的材料放进 `references/*.md`、`templates/` 或 `scripts/` —— 由 SKILL.md 指向它们，而不是内联。
+- 不要指望模型每次调用都内联写出解析器或非平凡逻辑——在 `scripts/` 里放一个辅助脚本，并按路径引用它。
 
-### 6. 技能在程序升级时的存活机制是哈希比对，不是「升级不碰」
+## 正文结构（现代章节顺序）
 
-技能存放在用户层 `$HERMES_HOME/skills/`，但仓库 `skills/` 会定期同步过来，不能简单归为「升级不动」。`tools/skills_sync.py` 的规则：
+```
+# <Skill> Skill
+2-3 sentence intro: what it does, what it doesn't do, dependency stance.
 
-- 新技能：直接复制并记入 `.bundled_manifest`；
-- 已有技能：仅当「仓库版变了」且「用户副本仍与清单里的原始哈希一致」才更新；
-- 用户改过的（哈希对不上）：跳过，不覆盖；
-- 用户删过的：不重新加回来。
-
-**判定某技能是否属于「用户已改」**：比对它在 `.bundled_manifest` 里记录的哈希与当前目录哈希，不同即已改。
-
-```python
-from tools.skills_sync import dir_hash
-from pathlib import Path
-h = dir_hash(Path('skills/creative/humanizer'))
-# 与 .bundled_manifest 里 humanizer:<hash> 对比，不同即用户已改，升级会跳过
+## When to Use          — bulleted triggers (+ "Don't use for:" counter-triggers)
+## Prerequisites        — exact env vars, installs, API key sourcing
+## How to Run           — canonical invocation through the `terminal` tool
+## Quick Reference      — flat command list, no narration
+## Procedure            — numbered steps, each with a checkable completion criterion
+## Pitfalls             — known limits, things that look broken but aren't
+## Verification         — how to prove the skill worked
 ```
 
-**推论**：汉化或定制过的 `SKILL.md` 升级后不会被冲掉，但仓库新增的技能会被补装。这意味着技能层是汉化最安全的落点，无需额外覆盖机制。
+并非每个章节都适用于每个技能（纯流程型任务技能可能没有 Quick Reference），但 When to Use + 可执行的正文 + Pitfalls + Verification 是最低要求。删掉营销式开场、无实际作用的 “Setup Check”，以及已经写在 Prerequisites 里的环境变量的重复解释。
 
-**但加载优先级不是用户层最高**：`get_skill_search_roots()` 的顺序是项目技能目录 → 用户层 → 创建目录 → 外部目录。项目内的 `.hermes/skills/` 会盖过用户层同名技能。排查「技能改了不生效」时先确认没有项目级同名技能。
+### 引用 Hermes 工具，而不是裸 shell
 
----
+当技能需要某项能力时，用反引号写出对应的 Hermes 工具名：`terminal`、`read_file`、`write_file`、`patch`、`search_files`、`web_search`、`web_extract`、`browser_exec`、`vision_analyze`、`delegate_task`、`cronjob`。不要写出智能体已经包装好的 shell 工具（`grep` → `search_files`，`cat` → `read_file`，`sed`/`awk` → `patch`，`find`/`ls` → `search_files target='files'`）。CLI 包装型技能应把调用写成 `terminal(command="{tool} ...", timeout=...)` 的形式——裸 shell 散文（“运行 `foo --version`”）属于会被审查阻断的不合规项。若技能依赖某个 MCP 服务器，请写出其名称，并在 Prerequisites 中说明配置方法。
 
-## 三、 底层工具、语言包与文档内嵌代码汉化安全防线（动说明不动代码，安全四重防线）
+### 绝不使用机器本地路径
 
-工具与插件是大模型的物理执行器（底层 Python 代码），不同于纯提示词文本的技能。此前曾发生工具被误覆盖为空壳导致功能崩溃的严重事故——根因是 Hermes 启动时仅需读取文件内的静态字典（`*_SCHEMA`）即可完成注册，而被抹空了所有执行函数的空壳文件在 `py_compile` 语法校验下依然 100% 合法，从而瞒过了简单自检。
+写仓库相对路径（`skills/...`、`tools/skill_manager_tool.py`）。把 `/home/<you>/...` 这类路径写进已提交的技能，会破坏其他每个用户的使用，并立即成为审查红旗。
 
-为彻底杜绝再次损坏代码，工具与插件汉化必须严格遵守以下物理安全边界与四重程序级防线：
+## 写作质量原则
 
-1. **绝对禁止触碰的机器红线区**：
-   - 工具名（`name`，如 `read_file`、`terminal`）与参数键名（如 `path`、`command`、`tasks`）是机器通信接口，改动会导致系统报找不到函数错误；
-   - 机器取值约束（`enum` 数组，如 `["replace", "patch"]`、`["todo", "done"]`）严禁翻译，必须保持原版英文字面值；
-   - 所有 Python 函数体（`def handle_xxx`）、类、导入语句与运行时变量分毫不可删改；
-2. **仅汉化语义说明区**：
-   - 仅将面向模型阅读的工具功能描述（`description`）、具体参数用法说明（`properties.*.description`）与插件清单文件（`plugin.yaml`）改写为通俗规范的工程书面中文；
-3. **防线 1：单点精准定向替换，严禁全文件覆盖写盘**：
-   - 替换工具 Schema 时，**严禁整文件重写或大段切片覆盖**，防止误伤底层的 CLI 调度器、进程生命周期与关键函数；
-   - 必须使用唯一的字面值字符串执行精准单点替换（`replace`），绝不触碰函数声明与上下文结构；
-4. **防线 2：代码行数物理熔断守恒校验（防空壳覆盖）**：
-   - 写盘前后程序必须自动比对源码行数：修改后行数与原版备份行数必须严格守恒（差值 $\le 2$ 行）；
-   - 一旦检测到行数异常缩减，程序立即触发物理熔断，强行中止写盘并恢复原状；
-5. **防线 3：符号表 100% 守恒强校验与真实 import 冒烟测试**：
-   - 提取修改前后的 AST 符号表（所有 `class` 与 `def` 函数名集合），强校验 100% 完全相同，绝不允许丢失任何一个函数；
-   - 写盘后必须编写脚本在独立进程中真实动态 `import` 该模块并反射核验注册变量，彻底杜绝 `NameError` 导致后台服务启动时闪退；
-6. **防线 4：汉化后必须与原版生成统一差异比较逐行审查**：
-   - 修改完成后，必须调用 `difflib` 生成与原版备份的统一差异比较，逐行核验变动行（`+` 和 `-`）是否全部且仅发生在说明文字内部，确凿证明业务逻辑与代码结构 0 破坏；
-7. **语言治理最高原则：在源文件里按语境把翻译做准，优于在下游机械替换**：
-   - 严禁在系统提示词与拦截插件中无节制堆砌词到词硬替换规则，避免增加维护成本与无谓的上下文 Token 消耗；
-   - 英文技术词汇一词多义，死板替换必然脱离语境；根本办法是：**在技能正本、工具定义、插件说明的源文件里，就对照其真实业务语境翻译得通俗、地道、恰当**；
-   - 区分正规工程术语与空泛黑话：正规国家与国际标准技术术语（如独立端口或网络层面的“物理隔离”、数据层面的“执行完整性”）在真实工程场景下属于正规严谨表达，不可盲目扩大化打击；
-8. **应急恢复命令优先使用 Python 标准库**：
-   - 遇到故障需要向用户出示修复命令时，严禁使用依赖特定终端语法的指令（如 PowerShell 的 copy 实际上是 `Copy-Item` 的缩写，不支持 `/y` 参数，且会把 `HEAD~1` 的波浪号误展开为用户主目录导致命令报错）；
-   - 优先出示跨平台跨终端 100% 兼容的 Python 脚本命令（如 `python -c "import shutil; shutil.copyfile(...)"`），彻底避开 CMD 与 PowerShell 的符号和参数差异；
-9. **文档内嵌代码与注释修改的零触碰红线（代码完整性保证）**：
-   - 修改 Markdown 技能正本或文档内的代码块（如 Python、Shell、HTML 等）时，**仅允许修改代码行内部的自然语言中文注释与说明字符串，严禁改动任何代码变量名、函数名、逻辑结构与调用参数**；
-   - 绝不能因清洗文档中文词汇而顺手重命名代码变量（例如：排版代码中的变量名 `card_width`、`card_x` 必须分毫不动，防止代码在执行时因变量未定义抛出异常）；
-10. **结构化语言包动态变量完整性守恒**：
-   - 修改 `zh.yaml` 等本地化多语言文件时，所有动态变量（如 `{reason}`, `{session_id}`, `{task_id}`）必须 100% 保持与英文原版结构完全一致，严禁遗漏、拼错或破坏变量名；
-11. **交付前三层代码完整性强校验流水线**：
-   - 任何涉及文档或配置汉化与词汇清洗的任务，交付前必须执行自动化比对校验：
-     - **AST 抽象语法树编译校验**：提取 Markdown 中的 Python 代码段运行抽象语法树解析，强校验语法与缩进未损坏；
-     - **结构化数据解析校验**：使用专业解析器强校验 YAML/JSON 语法正确、数据层级键值在位；
-     - **原版英文双向对照审查**：与原版备份生成差异比较，核验变动行是否全部且仅发生在说明文本与注释内部；
-     - **反向特征词检索清零校验**：全库反向扫描被修改或废弃的旧词汇，命中数必须为 0；
-12. **系统底层提示词构建模块汉化安全红线与机翻来源阻断**：
-   - **从来源切断诱因**：大模型在会话中反复出现生硬机翻，例如“交付文件卡片”，根源往往不是技能正本，而是系统底层平台提示词即 agent/prompt_builder.py 内的 _PLATFORM_HINTS["desktop"] 硬编码了 becomes a card 并每轮注入。必须先汉化底层平台指引，从输入端切断机翻诱因；
-   - **提示词来源不止一个文件**：向模型注入顶层指令的源码共十三个，每轮必注入的优先处理。完整清单、各文件生成内容与触发条件、以及定位方法（抽象语法树筛出长字符串常量）见 `hermes-agent` 技能第五节的「提示词来源文件全量清单」，锚点逐项清单见该技能的 `references/prompt-source-localization.md`；
-   - **插件工具 Schema 与 `plugin.yaml` 是独立的汉化面**：锚点与禁改边界与提示词源码不同，且同一文件常见「部分已汉化、部分仍是英文」的混合状态，必须用抽象语法树逐项列全而非抽样。完整边界清单与五项校验见 `hermes-agent` 技能的 `references/plugin-schema-localization.md`；
-   - **平台指引可汉化范围**：涵盖平台交互提示 PLATFORM_HINTS、终端环境指引 _WINDOWS_BASH_SHELL_HINT、宿主状态提示 _local_host_hints、执行纪律 TASK_COMPLETION_GUIDANCE 与 TOOL_USE_ENFORCEMENT_GUIDANCE 等纯面向模型阅读的文本；
-   - **绝对禁止破坏切片锚点常量与协议标记**：系统提示词中的结构化切片常量，例如 RUNTIME_ENVIRONMENT_HEADING = "# Hermes runtime environment"、RUNTIME_ENVIRONMENT_END = "<!-- End Hermes runtime environment -->"、OUT-OF-BAND 等，属于单元测试与外部解析器用来定位和分割上下文的物理锚点，严禁将其翻译为中文；字典键名如 "desktop"、"cli" 与原生工具指令 MEDIA:、::preview、data-hermes-send、skill_view 严禁改动，确保系统底层解析与工具链零故障；
-   - **持久化格式常量绝不可汉化**：压缩、摘要、交接类常量会被写入数据库并被其他模块按字面做 SQL 匹配或长度切片，汉化后历史会话无法识别、预览解析失败、旧版本兼容断裂，且不产生任何报错。判别方法：检索常量名，若命中方出现 `hermes_state_common.py`、`SUBSTR`、`INSTR`、`_sql_starts_with`、`_sql_after_marker`、`.split(`、`.startswith(`、`rsplit(`，该常量必须保持英文原样；
-   - **汉化会绕过只认英文的正则防护**：源码里存在用英文正则做的语义防护（如检测摘要是否虚构了用户归属）。把被守护的文本改成中文后，这类正则全部失配、防护静默失效。必须同步补上中文分支，并用「中文违规值被拦、英文违规值被拦、合法值不被误拦」三个用例实测；
-   - **测试基线必须先量后改**：汉化前先在原版文件上跑一遍目标测试并记录失败数，汉化后失败数必须回到同一水平。原版本就失败的项（常见是测试隔离机制拦截了对真实配置目录的读写）不得误判为汉化引入；改写检查条件时用对应的中文特征词，不删检查、不改成恒真；
-   - **翻译质量硬要求**：禁止被动句式与欧化语序。`You are powered by the model named X` 译成「你由名为 X 的模型驱动」是错的，应译成「你实际使用的模型是 X，完整标识为 Y」。禁止机械词到词替换，同一个英文词在不同语境译法不同；
-   - **历史会话记忆污染的强制拦截**：对于前文已包含违规旧词的历史会话，大模型受自回归注意力影响会顺势复读；必须在 zh-jargon-guard 拦截插件的输出阶段挂载正则过滤，确保送达用户眼前时被程序强制清洗。
+技能的存在是为了让智能体的流程更可预测——使智能体可靠地遵循同一套有用的纪律。
 
----
+1. **为流程的可预测性做优化。** 如果一行文字不改变行为，就删掉它。
+2. **选择合适的上下文负载。** description 每回合都要付出代价；细节应放在正文或链接的参考文档中。
+3. **以完成判据结束每一步。** 可检查，且在重要时应尽量穷尽：“每个被改动的文件都已交代清楚”胜过“总结改动”。
+4. **把规则与它所管辖的概念放在一起。**
+5. **使用强引导词**（“tight loop”、“root cause”、“regression test”），而非冗长的重复解释。
+6. **删除重复与无实际作用的内容。** “要小心”和“遵循最佳实践”不会改变模型行为——替换为可检查的判据，或直接删除。
 
-## 四、 自检核对清单
+## 测试与文档（仓库内技能必需）
 
-- [ ] 新建或引入技能前，是否已调用 `skills_list` 和 `skill_view` 完整精读了既有同类技能？
-- [ ] 该功能是否能通过扩充既有技能实现，而非建立重复项？
-- [ ] 技能 `description` 前 57 个字符是否包含了“用于……时”等明确触发词？
-- [ ] 全文是否均为纯正规范书面中文，排除了所有口语、黑话与非正式用词？
-- [ ] 修改包含代码块的技能时，是否严格保持了变量名与代码逻辑零改动，并执行了 AST 语法解析验证？
-- [ ] 交付前是否与原版英文生成差异比较，确认修改仅限于说明文字与中文注释？
-- [ ] 是否彻底清除了生硬的“文件卡片”等机翻用词，严格表述为“文件交付附件”或真实业务实体？
-- [ ] 修改底层提示词组件时，是否先检索确认没有第二处代码在解析该字符串，并隔离了切片锚点常量、持久化格式常量、字典键名与协议标记？
-- [ ] 是否先在原版文件上量过测试基线，汉化后失败数回到同一水平？
-- [ ] 被英文正则守护的文本改成中文后，是否补上了中文分支并三向实测？
-- [ ] 汉化插件时，是否用抽象语法树逐项列全了全部 `description` 并确认零残留英文，且工具名、参数键名、`required`、`enum` 与原版逐一相同？
-- [ ] 交付汇报是否用可核验数字（通过数、失败数、中文字符数、行数）代替「已全部完成」这类模糊结论，并明确区分「与本次改动无关的既有失败」？
+1. **测试**放在 `tests/skills/test_<skill>_skill.py` —— 仅用标准库 + pytest + `unittest.mock`，不联网。通过 `scripts/run_tests.sh tests/skills/test_<skill>_skill.py -q` 运行。（通用的 `tests/tools/test_skill_manager_tool.py` 通过，对你自己的技能毫无证明力。）
+2. **文档重生成：** 运行 `python apps/docs/scripts/generate-skill-docs.py`，然后执行范围纪律——该生成器会重写每一个自动生成页面。对不属于你的内容执行 `git checkout --`；最终差异必须只显示你的 SKILL.md、你那一页 per-skill 文档页、一行目录条目，以及 `apps/docs/src/lib/navigation-data.ts` 中一行插入（用 `search_files(pattern='<your-slug>', path='apps/docs/src/lib/navigation-data.ts')` 核验——恰好一处命中，否则该页面就是孤儿）。
+3. **`.env.example`**（仅当技能需要新的环境变量）：一个清晰界定的注释块；文件其余部分一概不动。
+
+## 工作流
+
+1. **调研同级技能**：用 `search_files(target='files')` 查看目标分类，并阅读 2-3 个同级 SKILL.md 以匹配语气与结构。优先扩展现有技能，而不是创建窄口径的同级新技能。
+2. **决定层级与分类**（见上文）。拿不准时选可选层——且宁可推送前先问，而不要默认处理。
+3. **起草**：用 `write_file` 写到 `skills/<category>/<name>/SKILL.md`（或 `optional-skills/...`）。
+4. **本地校验**：
+   ```python
+   import re, pathlib
+   from ruamel.yaml import YAML
+   content = pathlib.Path("skills/<category>/<name>/SKILL.md").read_text()
+   assert content.startswith("---")
+   m = re.search(r'\n---\s*\n', content[3:])
+   fm = YAML(typ="safe").load(content[3:m.start()+3])
+   assert "name" in fm and "description" in fm
+   assert len(fm["description"]) <= 60, f"description {len(fm['description'])} chars — hardline is 60"
+   assert fm["description"].endswith(".")
+   assert "platforms" in fm
+   assert len(content) <= 100_000
+   ```
+   同时核验每个 `related_skills` 条目都存在于仓库内。
+5. **加测试 + 重生成文档**（见上一节）。
+6. **Git 添加 + 提交**到当前活动分支；开一个 PR。
+7. **注意：** 当前会话的技能加载器是带缓存的——`skill_view` / `skills_list` 在新会话之前不会看到新技能。这是预期行为，不是缺陷。
+
+## 编辑仓库内已有技能
+
+- **小修补：** `skill_manage(action='patch', ...)` 对仓库内技能可用，`patch` 也可用。
+- **大改写：** 用 `write_file` 写入整个 SKILL.md。
+- **支撑文件：** 用 `write_file` 写到技能目录下的 `references/`、`templates/` 或 `scripts/`。
+- **始终提交**——仓库内技能是源码，不是运行时状态。frontmatter 变更后要重跑文档生成器。
+
+## 常见陷阱
+
+1. **对仓库内技能使用 `skill_manage(action='create')`。** 它会写到 `~/.hermes/skills/`，而非仓库树。应使用 `write_file`。
+2. **把校验器的限制当成标准。** 校验器允许 1024 字符的 description；审查则拒绝任何超过 60 字符的。校验器不检查 `platforms:`、author 格式、测试或文档——审查会检查。
+3. **贡献型技能写成 `author: Hermes Agent`。** 要先归功于人。
+4. **`---` 之前有前导空白。** 任何前导空行或 BOM 都会导致校验失败。
+5. **description 过于笼统，或触发词被埋在第 57 个字符之后。**
+6. **`related_skills` 指向仓库内不存在的技能**（用户本地的、计划中的，或处于另一个 PR 中的）。
+7. **重复造同级技能。** 先调研该分类；优先扩展而不是另起同级。
+8. **跳过文档生成器，或推送它带来的无关漂移。** 两个方向都是错的：不重生成 = 技能成了没有文档页的孤儿；盲目重生成 = 差异膨胀，充满其他技能的漂移。
+9. **期望当前会话能看到新技能。** 加载器在会话开始时初始化。
+10. **让技能堆积沉淀。** 添加一条规则时，删掉它所取代的旧表述。
+
+## 验证清单
+
+- [ ] 层级是刻意决定的（内置门槛：每月 5 个以上会话；否则 `optional-skills/`）
+- [ ] 文件位于 `skills/<category>/<name>/SKILL.md` 或 `optional-skills/<category>/<name>/SKILL.md`
+- [ ] Frontmatter 以 `---` 从第 0 字节开始，并以 `\n---\n` 收尾
+- [ ] `name`、`description`、`version`、`author`、`license`、`platforms`、`metadata.hermes.{tags, related_skills}` 全部存在
+- [ ] description ≤ 60 字符、一句话、以句号结尾、无营销词汇
+- [ ] `author` 先署人类贡献者
+- [ ] `platforms:` 已对照实际正文/脚本审计，而非从同级技能照抄
+- [ ] 每个 `related_skills` 条目都能在仓库内解析
+- [ ] 正文遵循现代章节顺序；命令通过 Hermes 工具的形式表达
+- [ ] 文件中任何地方都没有机器本地路径
+- [ ] 每个有序步骤都有可检查的完成判据
+- [ ] 测试位于 `tests/skills/test_<skill>_skill.py`，在 `scripts/run_tests.sh` 下通过
+- [ ] 文档已按范围纪律重生成；侧边栏中该 slug 恰好一条条目
+- [ ] 已在目标分支上 `git add` + 提交；PR 已开

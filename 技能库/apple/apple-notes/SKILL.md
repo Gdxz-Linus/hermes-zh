@@ -53,7 +53,7 @@ memo notes -a                     # 新建备忘录（打开 $EDITOR）
 memo notes -a -f "文件夹名"        # 新建并放入指定文件夹
 ```
 
-`-a`／`--add` 不带取值——它打开 `$EDITOR` 让你写正文，不接受标题参数。要指定文件夹用 `-f`／`--folder`。先设好 `$EDITOR`（例如 `export EDITOR=vim`）。
+`-a`／`--add` 不带取值——它打开 `$EDITOR` 让你写正文，不接受标题参数。要指定文件夹用 `-f/--folder`。先设好 `$EDITOR`（例如 `export EDITOR=vim`）。
 
 ### 编辑备忘录
 

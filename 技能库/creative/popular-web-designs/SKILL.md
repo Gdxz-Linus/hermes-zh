@@ -1,114 +1,214 @@
 ---
 name: popular-web-designs
-description: "用于参考主流互联网产品（如 Stripe、Linear、Vercel 等）的视觉设计规范，生成高质量 HTML/CSS 界面。"
-version: 1.1.0
-author: Hermes Agent
+description: 当需要以 HTML/CSS 形式使用 54 套真实设计系统（Stripe、Linear、Vercel）时使用。
+version: 1.0.0
+author: Hermes Agent + Teknium (design systems sourced from VoltAgent/awesome-design-md)
 license: MIT
+tags: [design, css, html, ui, web-development, design-systems, templates]
 platforms: [linux, macos, windows]
-metadata:
-  hermes:
-    tags: [网页设计, 前端样式, css, html, 设计系统, 界面模板, stripe风格, linear风格]
-    category: creative
-    related_skills: [claude-design, design-md, architecture-diagram]
+triggers:
+  - build a page that looks like
+  - make it look like stripe
+  - design like linear
+  - vercel style
+  - create a UI
+  - web design
+  - landing page
+  - dashboard design
+  - website styled like
 ---
 
-# 主流互联网产品设计系统与前端模板库（Popular Web Designs）
+# 流行网页设计
 
-## 概述
+54 套真实设计系统，可直接用于生成 HTML/CSS。每个模板都完整呈现
+一个站点的视觉语言：调色板、排版层级、组件样式、间距系统、
+阴影、响应式行为，以及带精确 CSS 值的实用智能体提示词。
 
-收录并规范了 54 种全球主流互联网与科技产品（如 Stripe、Linear、Vercel、Notion、Airbnb、GitHub 等）的真实视觉设计系统。每个模板完整提取了对应产品的调色板、字号阶梯、组件圆角与阴影、间距网格系统、响应式断点以及直接可用的 CSS 样式值，供在生成前端页面、管理后台或展示面板时直接参考复用。
+## 相关设计技能
 
-## 适用场景
+- **`claude-design`** — 用于设计*流程与审美*（界定需求简报、产出多个变体、
+  验证本地 HTML 产物、避免 AI 设计套话）。
+  当用户需要一个经过周密设计、风格参照某已知品牌的页面时，将其与本技能配合使用：
+  `claude-design` 驱动工作流，本技能提供
+  视觉词汇。
+- **`design-md`**（可选：`hermes skills install official/creative/design-md`）—
+  当交付物是正式的 DESIGN.md 令牌规范文件、而非渲染产物时使用。
 
-- “帮我设计一个类似于 Linear 风格的高质感暗黑管理后台页面”
-- “参考 Stripe 官方网站的渐变色彩与卡片排版，制作一个产品介绍页”
-- “生成一个符合 Vercel 极简黑白科技风格的数据监控面板”
-- “查阅某知名科技产品的标准配色代码、字体排版与组件阴影参数”
+## 使用方法
 
----
+1. 从下方目录中选择一个设计
+2. 加载它：`skill_view(name="popular-web-designs", file_path="templates/<site>.md")`
+3. 在生成 HTML 时使用设计令牌与组件规范
+4. 与 `generative-widgets` 技能配合，通过 cloudflared 隧道提供结果访问
 
-## 一、 关联设计技能选型矩阵
+每个模板顶部都包含一个 **Hermes 实现说明** 块，其中提供：
+- CDN 字体替代方案与 Google Fonts `<link>` 标签（可直接粘贴）
+- 主字体与等宽字体的 CSS font-family 字体栈
+- 关于使用 `write_file` 创建 HTML、使用 `browser_exec`（`capture_screenshot()`）进行验证的提醒
 
-在开展前端设计任务时，系统提供了三项分工明确的设计技能：
-
-| 技能标识 | 核心定位与职责分工 | 典型触发场景 |
-| :--- | :--- | :--- |
-| **`popular-web-designs`（本技能）** | **视觉词汇与参数库**：提供 54 种成熟产品的精确颜色、字体栈、组件样式与 CSS 真实取值。 | 明确要求“做成类似 Stripe / Linear 风格”，或需要成熟视觉体系时。 |
-| **`claude-design`** | **设计全流程控制**：指导如何审阅需求、构建页面结构、多方案比对、本地真机预览以及杜绝 AI 常见排版套话。 | 从零构思全新的原型页面、展示文档或独立交互组件。 |
-| **`design-md`** | **形式化规范导出**：编写标准的 DESIGN.md 设计令牌规范文件，支持无障碍对比度检查与导出为代码。 | 形成可被工程团队复用的长期设计规范文件。 |
-
-- **协作范式**：由 `claude-design` 掌控构思与验证流程，由 `popular-web-designs` 提供精准的视觉设计参数。
-
----
-
-## 二、 54 款设计系统调用方法
-
-1. **查阅与加载对应产品的设计模板**：
-   - 模板文件存放在本技能目录下的 `templates/<产品名称>.md`；
-   - 调用查看指令提取具体参数：
-     ```bash
-     skill_view(name="popular-web-designs", file_path="templates/linear.md")
-     ```
-2. **模板核心内容结构**：
-   - **字体引用链接**：预置了免费的 Google Fonts 或本地替代字体，可直接复制粘贴；
-   - **CSS 自定义属性变量**：包括背景色、文字主色、次要文字色、强调色、边框色；
-   - **核心组件规范**：按钮状态、卡片阴影、导航栏高斯模糊与输入框焦点样式。
-
----
-
-## 三、 标准 HTML 页面生成代码结构
-
-生成单文件独立 HTML 页面时，遵循现代流式排版规范：
+## HTML 生成模式
 
 ```html
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>页面标题</title>
-  <!-- 引入对应模板指定的字体 -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <title>Page Title</title>
+  <!-- Paste the Google Fonts <link> from the template's Hermes notes -->
+  <link href="https://fonts.googleapis.com/css2?family=..." rel="stylesheet">
   <style>
+    /* Apply the template's color palette as CSS custom properties */
     :root {
-      /* 从模板文件中提取的具体颜色与间距变量 */
-      --bg-primary: #08090a;
-      --text-primary: #f7f8f8;
-      --text-secondary: #8a8f98;
-      --accent: #5e6ad2;
-      --border: rgba(255, 255, 255, 0.08);
-      --radius: 8px;
+      --color-bg: #ffffff;
+      --color-text: #171717;
+      --color-accent: #533afd;
+      /* ... more from template Section 2 */
     }
+    /* Apply typography from template Section 3 */
     body {
-      margin: 0;
-      background-color: var(--bg-primary);
-      color: var(--text-primary);
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      line-height: 1.5;
+      font-family: 'Inter', system-ui, sans-serif;
+      color: var(--color-text);
+      background: var(--color-bg);
     }
+    /* Apply component styles from template Section 4 */
+    /* Apply layout from template Section 5 */
+    /* Apply shadows from template Section 6 */
   </style>
 </head>
 <body>
-  <!-- 具体的语义化结构：header, main, section, footer -->
+  <!-- Build using component specs from the template -->
 </body>
 </html>
 ```
 
----
+用 `write_file` 写入文件，用 `generative-widgets` 工作流（cloudflared 隧道）提供服务，
+并用 `browser_exec` 验证结果：打开页面、调用 `capture_screenshot()`，检查图像以确认视觉准确性。
 
-## 四、 交付与验证规约
+## 字体替代对照
 
-1. **单文件直接写入**：使用 `write_file` 将完整的 HTML 代码写入本地文件（如 `<工作目录>/页面设计/linear-dashboard.html`）；
-2. **应用内即时预览**：在回复中使用应用内预览语法呈现，便于直接浏览与交互：
-   ```
-   ::preview{file="<工作目录>/页面设计/linear-dashboard.html"}
-   ```
+多数站点使用无法通过 CDN 获取的专有字体。每个模板都映射到一个
+能保持该设计特征的 Google Fonts 替代字体。常见映射如下：
 
----
+| 专有字体 | CDN 替代字体 | 特征 |
+|---|---|---|
+| Geist / Geist Sans | Geist（Google Fonts 提供） | 几何风格，字距压缩 |
+| Geist Mono | Geist Mono（Google Fonts 提供） | 干净的等宽字体，支持连字 |
+| sohne-var (Stripe) | Source Sans 3 | 轻字重的优雅感 |
+| Berkeley Mono | JetBrains Mono | 技术型等宽字体 |
+| Airbnb Cereal VF | DM Sans | 圆润、友好的几何风格 |
+| Circular (Spotify) | DM Sans | 几何风格，温暖 |
+| figmaSans | Inter | 干净的人文主义风格 |
+| Pin Sans (Pinterest) | DM Sans | 友好，圆润 |
+| NVIDIA-EMEA | Inter（或系统 Arial） | 工业感，干净 |
+| CoinbaseDisplay/Sans | DM Sans | 几何风格，可信赖 |
+| UberMove | DM Sans | 粗体，紧凑 |
+| HashiCorp Sans | Inter | 企业感，中性 |
+| waldenburgNormal (Sanity) | Space Grotesk | 几何风格，略窄 |
+| IBM Plex Sans/Mono | IBM Plex Sans/Mono | Google Fonts 提供 |
+| Rubik (Sentry) | Rubik | Google Fonts 提供 |
 
-## 五、 检查核对清单
+当模板的 CDN 字体与原字体一致（Inter、IBM Plex、Rubik、Geist）时，不会
+产生替代损失。当使用了替代字体（以 DM Sans 替代 Circular、以 Source Sans 3
+替代 sohne-var）时，应严格遵循模板给出的字重、字号与字距数值 ——
+这些比具体的字体面貌承载更多的视觉识别特征。
 
-- [ ] 是否根据用户诉求选取了契合的产品设计模板并提取了真实的 CSS 变量？
-- [ ] 页面是否采用了语义化 HTML5 标签并支持全屏自适应响应式布局？
-- [ ] 产物是否为自包含的独立 HTML 文件，并提供了标准的应用内预览标识？
+## 设计目录
+
+### AI 与机器学习
+
+| 模板 | 站点 | 风格 |
+|---|---|---|
+| `claude.md` | Anthropic Claude | 温暖的赤陶色强调，干净的编辑式布局 |
+| `cohere.md` | Cohere | 鲜明的渐变，数据丰富的仪表盘美学 |
+| `elevenlabs.md` | ElevenLabs | 深色电影感界面，音频波形美学 |
+| `minimax.md` | Minimax | 大胆的深色界面，配霓虹强调色 |
+| `mistral.ai.md` | Mistral AI | 法式工程极简主义，紫色调 |
+| `ollama.md` | Ollama | 终端优先，单色的简洁 |
+| `opencode.ai.md` | OpenCode AI | 以开发者为中心的深色主题，全等宽 |
+| `replicate.md` | Replicate | 干净的白色画布，代码优先 |
+| `runwayml.md` | RunwayML | 电影感深色界面，媒体丰富的布局 |
+| `together.ai.md` | Together AI | 技术感，蓝图风格设计 |
+| `voltagent.md` | VoltAgent | 虚空黑画布，祖母绿强调色，终端原生 |
+| `x.ai.md` | xAI | 冷峻单色，未来极简主义，全等宽 |
+
+### 开发者工具与平台
+
+| 模板 | 站点 | 风格 |
+|---|---|---|
+| `cursor.md` | Cursor | 光滑的深色界面，渐变强调色 |
+| `expo.md` | Expo | 深色主题，紧凑字距，以代码为中心 |
+| `linear.app.md` | Linear | 极简深色模式，精确，紫色强调色 |
+| `lovable.md` | Lovable | 俏皮的渐变，友好的开发者美学 |
+| `mintlify.md` | Mintlify | 干净，绿色强调，为阅读优化 |
+| `posthog.md` | PostHog | 俏皮的品牌形象，对开发者友好的深色界面 |
+| `raycast.md` | Raycast | 光滑的深色外壳，鲜明的渐变强调色 |
+| `resend.md` | Resend | 极简深色主题，等宽强调 |
+| `sentry.md` | Sentry | 深色仪表盘，数据密集，粉紫色强调 |
+| `supabase.md` | Supabase | 深色祖母绿主题，代码优先的开发者工具 |
+| `superhuman.md` | Superhuman | 高端深色界面，键盘优先，紫色光晕 |
+| `vercel.md` | Vercel | 黑白精确，Geist 字体系统 |
+| `warp.md` | Warp | 类 IDE 的深色界面，基于块的命令 UI |
+| `zapier.md` | Zapier | 温暖的橙色，友好的插画驱动 |
+
+### 基础设施与云
+
+| 模板 | 站点 | 风格 |
+|---|---|---|
+| `clickhouse.md` | ClickHouse | 黄色强调，技术文档风格 |
+| `composio.md` | Composio | 现代深色配彩色集成图标 |
+| `hashicorp.md` | HashiCorp | 企业级的干净，黑白 |
+| `mongodb.md` | MongoDB | 绿叶品牌，聚焦开发者文档 |
+| `sanity.md` | Sanity | 红色强调，内容优先的编辑式布局 |
+| `stripe.md` | Stripe | 标志性紫色渐变，字重 300 的优雅 |
+
+### 设计与生产力
+
+| 模板 | 站点 | 风格 |
+|---|---|---|
+| `airtable.md` | Airtable | 多彩，友好，结构化数据美学 |
+| `cal.md` | Cal.com | 干净的中性界面，面向开发者的简洁 |
+| `clay.md` | Clay | 有机形状，柔和渐变，艺术指导式布局 |
+| `figma.md` | Figma | 鲜明的多色，俏皮而专业 |
+| `framer.md` | Framer | 大胆的黑与蓝，动效优先，设计先行 |
+| `intercom.md` | Intercom | 友好的蓝色调，对话式 UI 模式 |
+| `miro.md` | Miro | 明亮的黄色强调，无限画布美学 |
+| `notion.md` | Notion | 温暖的极简主义，衬线标题，柔和表面 |
+| `pinterest.md` | Pinterest | 红色强调，瀑布流网格，图片优先布局 |
+| `webflow.md` | Webflow | 蓝色强调，精致的营销站点美学 |
+
+### 金融科技与加密货币
+
+| 模板 | 站点 | 风格 |
+|---|---|---|
+| `coinbase.md` | Coinbase | 干净的蓝色标识，聚焦信任，机构感 |
+| `kraken.md` | Kraken | 紫色强调的深色界面，数据密集的仪表盘 |
+| `revolut.md` | Revolut | 光滑的深色界面，渐变卡片，金融科技精确 |
+| `wise.md` | Wise | 明亮的绿色强调，友好清晰 |
+
+### 企业与消费级产品
+
+| 模板 | 站点 | 风格 |
+|---|---|---|
+| `airbnb.md` | Airbnb | 温暖的珊瑚色强调，摄影驱动，圆润 UI |
+| `apple.md` | Apple | 高端留白，SF Pro，电影感影像 |
+| `bmw.md` | BMW | 深色高端表面，精确的工程美学 |
+| `ibm.md` | IBM | Carbon 设计系统，结构化的蓝色调 |
+| `nvidia.md` | NVIDIA | 绿黑能量感，技术力量美学 |
+| `spacex.md` | SpaceX | 冷峻黑白，全出血影像，未来感 |
+| `spotify.md` | Spotify | 深色上的鲜明绿色，粗体字，专辑封面驱动 |
+| `uber.md` | Uber | 大胆黑白，紧凑字体，都市能量 |
+
+## 选择设计
+
+让设计与内容相匹配：
+
+- **开发者工具 / 仪表盘：** Linear、Vercel、Supabase、Raycast、Sentry
+- **文档 / 内容站点：** Mintlify、Notion、Sanity、MongoDB
+- **营销 / 落地页：** Stripe、Framer、Apple、SpaceX
+- **深色模式 UI：** Linear、Cursor、ElevenLabs、Warp、Superhuman
+- **浅色 / 简洁 UI：** Vercel、Stripe、Notion、Cal.com、Replicate
+- **俏皮 / 友好：** PostHog、Figma、Lovable、Zapier、Miro
+- **高端 / 奢华：** Apple、BMW、Stripe、Superhuman、Revolut
+- **数据密集 / 仪表盘：** Sentry、Kraken、Cohere、ClickHouse
+- **等宽 / 终端美学：** Ollama、OpenCode、x.ai、VoltAgent

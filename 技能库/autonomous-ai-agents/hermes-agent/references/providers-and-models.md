@@ -36,7 +36,7 @@ GitHub Copilot（`copilot`、`copilot-acp`）是实验室插件，不在核心�
 
 ### 用户自定义的模型别名
 
-可在 CLI 与所有网关平台用 `/model <名称>` 使用。解析由
+可在 CLI 与所有网关平台用 `/model <name>` 使用。解析由
 `hermes_cli/model_switch.py::resolve_alias()` 完成；用户别名**先于**内置表检查，
 所以用户定义的 `sonnet`/`grok` 会遮蔽内置的。
 
@@ -65,7 +65,7 @@ model:
 
 `/model fav` —— 只在当前会话生效；加上 `--global` 才会持久为默认值。
 
-自带 `base_url` 的别名用自己的凭据认证（`api_key`，它同样接受 `"${变量名}"` 这种引用，或 `key_env`）。
+自带 `base_url` 的别名用自己的凭据认证（`api_key`，它同样接受 `"${VAR}"` 这种引用，或 `key_env`）。
 两者都不设时，密钥按该别名的**主机**解析，绝不会从切换前生效的那个提供方带过来。
 
 内置别名（按当前提供方在目录里解析）：`sonnet`、`opus`、`haiku`、`claude`、`gpt5`、`gpt`、`codex`、

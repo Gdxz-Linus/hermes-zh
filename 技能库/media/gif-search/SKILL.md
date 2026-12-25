@@ -1,91 +1,91 @@
 ---
 name: gif-search
-description: "用于通过 Tenor API 检索与下载动图（GIF），支持关键词搜索与分类发现。"
-version: 1.2.0
+description: "用于通过 curl 与 jq 从 Tenor 检索与下载动图（GIF）时。"
+version: 1.1.0
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos, windows]
 prerequisites:
   env_vars: [TENOR_API_KEY]
-  commands: [curl]
+  commands: [curl, jq]
 metadata:
   hermes:
-    tags: [gif, 动图检索, 图片下载, tenor, 媒体素材, 视觉内容]
-    category: media
-    related_skills: []
+    tags: [GIF, Media, Search, Tenor, API]
 ---
 
-# 动图检索与本地下载指南（Tenor GIF Search）
+# GIF 检索（Tenor API）
 
-## 概述
+使用 curl 直接通过 Tenor API 检索与下载 GIF。无需额外工具。
 
-指导在终端环境中使用 `curl` 工具直接调用 Google Tenor 官方 API 接口，实现动态图片（GIF）的关键词检索、热门分类浏览与图片文件本地下载。无需安装多余的重型依赖包，通过标准轻量 HTTP 请求即可快速获取高质量动图素材，用于文档配图或沟通展示。
+## 何时使用
 
-## 适用场景
+适用于查找反应动图、创建视觉内容，以及在聊天中发送 GIF。
 
-- “搜索一个表示‘庆祝通过’或‘鼓掌’的高质量动图”
-- “查找关于某个科技主题的动画演示例图并保存到本地文件夹”
-- “浏览当前热门的动态表情并获取其预览直链”
+## 配置
 
----
+在环境变量中设置你的 Tenor API 密钥（添加到 `${HERMES_HOME:-~/.hermes}/.env`）：
 
-## 一、 访问凭据配置与请求基础
-
-调用 Tenor API 需要在环境配置文件中配置专属 API 密钥：
-
-1. **获取与保存 API 密钥**：
-   - 从 Google Cloud 控制台申请并启用 Tenor API 密钥；
-   - 将密钥写入 `$HERMES_HOME/.env` 配置文件：
-     ```bash
-     TENOR_API_KEY="你的Tenor密钥"
-     ```
-2. **基础端点与通用参数**：
-   - 基础请求地址：`https://tenor.googleapis.com/v2`；
-   - 客户端标识参数：每次请求需携带 `client_key=hermes_agent` 用于身份标记。
-
----
-
-## 二、 常用 API 检索与下载命令范式
-
-### 1. 关键词搜索动图
-根据关键词检索前 5 张动图，并输出直链与分辨率：
 ```bash
-curl -s "https://tenor.googleapis.com/v2/search?q=celebrate&key=$TENOR_API_KEY&client_key=hermes&limit=5"   | python -m json.tool
+TENOR_API_KEY=your_key_here
 ```
 
-### 2. 精准提取高画质或紧凑型动图 URL
-使用 Python 单行命令从 JSON 结果中直接提取最适合展示的媒体链接：
+在 https://developers.google.com/tenor/guides/quickstart 获取免费 API 密钥 —— Google Cloud Console 的 Tenor API 密钥免费，且速率限制宽松。
+
+## 前置条件
+
+- `curl` 与 `jq`（macOS/Linux 上均为标准配置）
+- `TENOR_API_KEY` 环境变量
+
+## 检索 GIF
+
 ```bash
-curl -s "https://tenor.googleapis.com/v2/search?q=success&key=$TENOR_API_KEY&client_key=hermes&limit=3" | python -c '
-import sys, json
-data = json.load(sys.stdin)
-for idx, item in enumerate(data.get("results", [])):
-    title = item.get("content_description", "未命名")
-    # 获取体积小、适合嵌入的 tinygif 或高质量 gif
-    url = item.get("media_formats", {}).get("tinygif", {}).get("url")
-    print(f"[{idx+1}] {title} -> {url}")
-'
+# Search and get GIF URLs
+curl -s "https://tenor.googleapis.com/v2/search?q=thumbs+up&limit=5&key=${TENOR_API_KEY}" | jq -r '.results[].media_formats.gif.url'
+
+# Get smaller/preview versions
+curl -s "https://tenor.googleapis.com/v2/search?q=nice+work&limit=3&key=${TENOR_API_KEY}" | jq -r '.results[].media_formats.tinygif.url'
 ```
 
-### 3. 下载动图保存至本地目录
-选定满意的动图后，直接下载至本地指定路径：
+## 下载 GIF
+
 ```bash
-curl -s -L "目标动图URL" -o "<工作目录>/素材/celebrate.gif"
+# Search and download the top result
+URL=$(curl -s "https://tenor.googleapis.com/v2/search?q=celebration&limit=1&key=${TENOR_API_KEY}" | jq -r '.results[0].media_formats.gif.url')
+curl -sL "$URL" -o celebration.gif
 ```
 
----
+## 获取完整元数据
 
-## 三、 使用纪律与安全规范
+```bash
+curl -s "https://tenor.googleapis.com/v2/search?q=cat&limit=3&key=${TENOR_API_KEY}" | jq '.results[] | {title: .title, url: .media_formats.gif.url, preview: .media_formats.tinygif.url, dimensions: .media_formats.gif.dims}'
+```
 
-1. **安全筛选级别**：
-   - API 默认支持安全内容过滤参数 `contentfilter=high`；在工作与正式文档环境中，必须保持高安全级别过滤，杜绝检索到违规或不雅内容；
-2. **下载前确认存储空间**：
-   - 高清动图体积通常在 2MB 至 10MB 之间，批量下载时应确认本地磁盘存储位置，避免无节制下载占用过多空间。
+## API 参数
 
----
+| 参数 | 说明 |
+|-----------|-------------|
+| `q` | 检索查询词（空格需 URL 编码为 `+`） |
+| `limit` | 结果数量上限（1-50，默认 20） |
+| `key` | API 密钥（取自 `$TENOR_API_KEY` 环境变量） |
+| `media_filter` | 格式过滤：`gif`、`tinygif`、`mp4`、`tinymp4`、`webm` |
+| `contentfilter` | 安全级别：`off`、`low`、`medium`、`high` |
+| `locale` | 语言：`en_US`、`es`、`fr` 等 |
 
-## 四、 检查核对清单
+## 可用的媒体格式
 
-- [ ] 环境变量 `$TENOR_API_KEY` 是否已正确配置在 `.env` 中？
-- [ ] 搜索关键词是否明确，并配置了合理的分页上限（limit）？
-- [ ] 下载保存时是否指定了正确的本地目录与以 `.gif` 结尾的绝对文件名？
+每个结果在 `.media_formats` 下包含多种格式：
+
+| 格式 | 用途 |
+|--------|----------|
+| `gif` | 完整画质的 GIF |
+| `tinygif` | 小尺寸预览 GIF |
+| `mp4` | 视频版本（文件体积更小） |
+| `tinymp4` | 小尺寸预览视频 |
+| `webm` | WebM 视频 |
+| `nanogif` | 极小的缩略图 |
+
+## 备注
+
+- 对查询词做 URL 编码：空格编码为 `+`，特殊字符编码为 `%XX`
+- 用于在聊天中发送时，`tinygif` URL 更为轻量
+- GIF URL 可直接用于 markdown：`![alt](url)`

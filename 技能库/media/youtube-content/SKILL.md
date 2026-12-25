@@ -1,98 +1,89 @@
 ---
 name: youtube-content
-description: "用于提取视频字幕文本，并将其转换为结构化章节纪要与核心论点分析。"
-version: 1.1.0
-author: Hermes Agent
+description: "用于将 YouTube 字幕转为摘要、推文串与博客文章时。"
+version: 1.0.0
+author: Teknium (teknium1), Hermes Agent
 license: MIT
 platforms: [linux, macos, windows]
 metadata:
   hermes:
-    tags: [视频处理, 语音字幕, 内容提取, 章节总结, 核心观点, 媒体提炼]
-    category: media
-    related_skills: [chinese-official-writing, grounded-citations]
+    tags: [YouTube, Video, Transcripts, Media]
+    related_skills: []
 ---
 
-# 视频字幕提取与内容结构化提炼指南（YouTube Content）
+# YouTube 内容工具
 
-## 概述
+## 何时使用
 
-指导从视频链接中快速提取原始字幕文本，并将其清洗、提炼并重构为高质量的结构化文本资料。支持将长篇口语演讲、技术访谈或操作教程转化为带有时间戳的分段章节纪要、核心论点摘要以及完整的分析报告。
+当用户分享 YouTube URL 或视频链接、要求总结某个视频、索取字幕文本，或希望从任意 YouTube 视频中提取并重新组织内容时使用。该工具把字幕文本转换为结构化内容（章节、摘要、推文串、博客文章）。
 
-## 适用场景
+从 YouTube 视频提取字幕文本，并将其转换为有用的格式。
 
-- “帮我提取这个技术分享视频的字幕，并总结出讲者表达的核心观点”
-- “视频内容太长，整理成一份带有时间戳重点的逐章节文字记录”
-- “将一段访谈视频的内容提炼为一篇逻辑清晰的技术博文或要点速览”
+## 配置
 
----
+使用由 PM 准备好的 Hermes 源码检出目录中的 Python 来调用 `terminal`。`youtube` extra 声明了该辅助脚本的依赖；不要以裸 pip 或会自行发现项目的 `uv run` 向 Hermes 安装这些包。
 
-## 一、 辅助脚本调用与核心参数
-
-提取功能由内置的 Python 脚本提供（位于本技能目录下的 `scripts/fetch_transcript.py`）。脚本支持标准的视频长链接、短链接、短视频以及纯视频编号（11 位字符串）：
+在该检出目录中，先按 [包管理](https://hermesagent.com/docs/reference/package-management#developer-workflow) 中的隔离开发主目录设置执行，然后准备该 extra 并在运行辅助脚本前重新激活环境：
 
 ```bash
-# 辅助脚本路径简写
-YT_SCRIPT="scripts/fetch_transcript.py"
+source ./activate
+python -c "import pm; pm.sync_venv(['youtube'], explicit=True)"
+source ./activate
+python -c "import youtube_transcript_api; print(youtube_transcript_api.__file__)"
 ```
 
-### 常用提取命令范式：
-1. **提取纯文本正文（便于直接交由大模型进行深度阅读与总结）**：
-   ```bash
-   python scripts/fetch_transcript.py "<视频链接或ID>" --text-only
-   ```
-2. **提取带有时间戳的结构化字幕（便于精确定位视频关键节点）**：
-   ```bash
-   python scripts/fetch_transcript.py "<视频链接或ID>" --timestamps
-   ```
-3. **指定语言与降级回退链（优先提取中文，缺失时回退到英文）**：
-   ```bash
-   python scripts/fetch_transcript.py "<视频链接或ID>" --language zh,en
-   ```
-4. **输出完整元数据 JSON（包含视频标题、作者、发布时间与分段数据）**：
-   ```bash
-   python scripts/fetch_transcript.py "<视频链接或ID>"
-   ```
+在 Windows 上，改用 `. .\activate.ps1` 替代 `source ./activate`。如果终端运行在另一台主机或沙箱中，请在该处使用明确隔离的辅助环境，而不要使用智能体的生产环境。下面的每条命令都要用导入检查成功的那个解释器来运行。
 
----
+## 辅助脚本
 
-## 二、 内容处理与结构化提炼标准
+`SKILL_DIR` 是包含本 SKILL.md 文件的目录。该脚本接受任意标准 YouTube URL 格式、短链接（youtu.be）、shorts、嵌入链接、直播链接，或裸的 11 位视频 ID。
 
-获取到原始字幕文本后，由于口语表达普遍存在口头禅、重复语病和跳跃式表达，必须按以下三步进行重构提炼：
+```bash
+# JSON output with metadata
+python SKILL_DIR/scripts/fetch_transcript.py "https://youtube.com/watch?v=VIDEO_ID"
 
-### 第一步：口语废话清洗与段落合并
-- 剔除语气助词、重复结巴语句与口头垫字；
-- 将破碎零散的单句字幕按照完整语义聚合成连贯的书面语段落。
+# Plain text (good for piping into further processing)
+python SKILL_DIR/scripts/fetch_transcript.py "URL" --text-only
 
-### 第二步：分章节时间戳标注
-梳理视频逻辑主线，划分清晰的主题章节，每个章节必须标明起始时间节点：
-```markdown
-### 00:00 - 04:30 | 背景引入：为什么传统架构难以应对突发流量
-陈述讲者指出的历史难题，概括当时系统遭遇的性能瓶颈。
+# With timestamps
+python SKILL_DIR/scripts/fetch_transcript.py "URL" --timestamps
 
-### 04:31 - 12:15 | 核心设计：基于多路复用的异步连接池重构
-详细拆解讲者展示的核心技术方案，列出关键实现原则。
+# Specific language with fallback chain
+python SKILL_DIR/scripts/fetch_transcript.py "URL" --language tr,en
 ```
 
-### 第三步：提炼核心论点与关键结论
-在文末必须出具独立的核心要点矩阵：
-- **主要技术洞察**：讲者提出的 3 至 5 个核心技术主张或经验教训；
-- **具体实施建议**：可直接执行的操作要点；
-- **遗留未决争议**：讲者在视频中提出但未给出定论的开放性问题。
+## 输出格式
 
----
+获取字幕文本后，按用户的要求进行格式化：
 
-## 三、 常见问题与排查指南
+- **章节**：按话题转折分组，输出带时间戳的章节列表
+- **摘要**：对整段视频给出 5-10 句的简洁概述
+- **章节摘要**：给出章节，并为每章附一段简短摘要
+- **推文串**：Twitter/X 推文串格式 —— 编号分条，每条不超过 280 字符
+- **博客文章**：包含标题、分节与关键要点的完整文章
+- **引述**：带时间戳的显著引语
 
-1. **视频未提供可用字幕报错**：
-   - 若视频上传者未开启自动生成字幕功能且未上传外挂字幕文件，脚本将无法提取文本；
-   - 此时需明确告知用户该视频未包含字幕音轨，建议使用外部音频转录工具处理。
-2. **网络连接受限**：
-   - 提取视频元数据依赖正常的国际网络连接；在 Windows 终端中运行前，核对环境变量 `HTTP_PROXY` 与 `HTTPS_PROXY` 是否已配置。
+### 示例 —— 章节输出
 
----
+```
+00:00 Introduction — host opens with the problem statement
+03:45 Background — prior work and why existing solutions fall short
+12:20 Core method — walkthrough of the proposed approach
+24:10 Results — benchmark comparisons and key takeaways
+31:55 Q&A — audience questions on scalability and next steps
+```
 
-## 四、 检查核对清单
+## 工作流程
 
-- [ ] 是否根据任务诉求选择了适合的模式（带时间戳模式或纯文本模式）？
-- [ ] 提炼后的内容是否消除了口语冗余，呈现为结构连贯的正式书面语？
-- [ ] 关键章节是否标注了准确的时间戳位置，便于用户核验原文？
+1. 使用 `terminal` 和准备好的 Python，以 `--text-only --timestamps` 参数**获取**字幕文本。
+2. **校验**：确认输出内容非空且语言符合预期。若为空，则去掉 `--language` 重试，以获取任意可用字幕。若仍为空，告知用户该视频很可能已关闭字幕功能。
+3. **按需分块**：若字幕文本超过约 50K 字符，切分为有重叠的块（约 40K，重叠 2K），先对各块分别摘要，再合并结果。
+4. **转换**为所要求的输出格式。若用户未指定格式，默认输出摘要。
+5. **核对**：在呈现之前重新阅读转换后的输出，检查其连贯性、时间戳准确性与完整性。
+
+## 错误处理
+
+- **字幕被禁用**：告知用户；建议其查看视频页面上是否提供字幕。
+- **视频私有/不可用**：转达该错误，并请用户确认 URL。
+- **无匹配语言**：去掉 `--language` 重试以获取任意可用字幕，然后向用户说明实际语言。
+- **缺少依赖**：重复上文的 PM 准备与重新激活步骤，再确认该辅助脚本使用的是那个 Python。不要用 pip 修复所选用的生成环境。

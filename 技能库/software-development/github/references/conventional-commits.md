@@ -59,22 +59,6 @@ Refs #42            ← references without closing
 Co-authored-by: Name <email>
 ```
 
-## Commit Messages for Public/End-User Repos
-
-When the repo's commit history is public and the audience is END USERS of the
-software (not the dev team), commit messages are user-facing documentation:
-
-- **Describe WHAT changed for the user, never the internal process.** Internal
-  labels — audit batch numbers, issue-tracker tiers ("P2-11"), reviewer jargon,
-  "审查修复第四批" — mean nothing to a user scanning the history to find which
-  release changed what.
-- **One commit = one topic**, message states what changed and why in one line
-  (conventional-commit type + user-visible effect). A commit named `update`
-  or `update X.Y` bundling 100+ files is the anti-pattern: history becomes
-  unsearchable and `git revert` becomes all-or-nothing.
-- Verify wording against the reader before pushing: if a non-programmer using
-  the software cannot guess what the commit did, reword it.
-
 ## Quick Decision Guide
 
 - Added something new? → `feat`

@@ -102,7 +102,8 @@
       "attach_to_session": "设为 true 表示任务交付后支持持续交互：用户可在交付消息下直接回复，智能体会自动携带本次汇报的上下文继续答复。适用于需要交互复核的晨报/简报任务；若为单向报警通知请保持 unset。",
       "wrap_response": "按作业覆盖投递输出外围的「Cronjob Response: <名称>」抬头与「To stop or manage this job...」页脚。'on' 加外壳；'off' 原样投递原始输出（适合简报类内容）。",
       "catch_up": "机器关机期间错过的运行如何处理：true 表示回来后补跑一次，false 表示跳过。省略则用默认行为（周期任务补跑一次，一次性任务跳过）。",
-      "timezone": "可选。按哪个 IANA 时区解析这条定时表达式（如 'America/New_York'），不填则用配置档的时区。更新时传空字符串表示清除。"
+      "timezone": "可选。按哪个 IANA 时区解析这条定时表达式（如 'America/New_York'），不填则用配置档的时区。更新时传空字符串表示清除。",
+      "jitter_seconds": "可选：每个 cron 时点固定延后 0..N 秒启动（上限 3600），避免共用同一时间表的任务一起触发。一次性任务与手动运行保持精确。更新时传 0 表示清除。"
     },
     "params_en": {
       "paused": "Create only: persist disabled atomically. Resume to schedule; explicit run remains available. Default false.",
@@ -126,7 +127,8 @@
       "attach_to_session": "True = the job's delivery is CONTINUABLE — the user can reply and the agent has the brief in context (threads on thread-capable platforms, mirrored into the DM elsewhere). Use for conversational recurring jobs (briefings); leave unset for fire-and-forget alerts. Scope: the job's own conversation only — the origin chat, the home-channel fallback when deliver='origin' captured no origin (script-created jobs), a user-written bare platform target (deliver='slack' — that platform's home channel), or the job's single explicit platform:chat target (this flag is the only way to attach an explicit target). Broadcast targets are never attached; no effect when deliver='local'.",
       "catch_up": "Runs missed while the machine was off: true = run once on return, false = skip. Omit for the default (recurring run once, one-shots skip).",
       "timezone": "Optional IANA zone (e.g. 'America/New_York') the cron expression is read in, instead of the profile's. On update, '' clears.",
-      "wrap_response": "Per-job override for the 'Cronjob Response: <name>' header and 'To stop or manage this job...' footer around delivered output. 'on' wraps; 'off' delivers the raw output verbatim (useful for briefings meant to read clean); 'inherit' removes an override so the job follows the global cron.wrap_response again. Omit to leave it unchanged (a new job inherits)."
+      "wrap_response": "Per-job override for the 'Cronjob Response: <name>' header and 'To stop or manage this job...' footer around delivered output. 'on' wraps; 'off' delivers the raw output verbatim (useful for briefings meant to read clean); 'inherit' removes an override so the job follows the global cron.wrap_response again. Omit to leave it unchanged (a new job inherits).",
+      "jitter_seconds": "Optional: each cron slot starts a fixed 0..N seconds late (max 3600), so jobs sharing a schedule don't all fire at once. One-shots and manual runs stay exact. On update, 0 clears."
     }
   },
   "delegate_task": {
@@ -658,18 +660,22 @@
     }
   },
   "manage_connections": {
-    "description": "把用户连接到应用。目标分两类：托管连接器账户（Gmail、Notion 等，经工具网关提供），以及随附目录中的本地 MCP 服务器。目标放在 connectors 里：裸名字或 {\"name\": \"gmail\"} 表示托管连接器账户；{\"name\": \"linear\", \"mcp\": true} 表示本地 MCP 服务器。许多名字两边都有，以用户自己的说法为准。只有用户明确要求 MCP 服务器、本地服务器或安装时，才传 \"mcp\": true；否则按托管连接器处理。'connect' 与 'reconnect' 是托管侧动作；'install'、'enable'、'authorize' 是 MCP 侧动作。目标属于另一侧时请求会被拒绝，并给出能生效的那次调用。\n\n托管侧动作：'display' 仅在桌面端可用（其他场合返回状态），列出全部连接器并等待用户点继续（300 秒）；要推荐的目标放进 connectors。返回 connected/newly_connected（可能含 timed_out）；用户已经看到列表，不要重复朗读。'connect' 用于用户点名的应用。'status' 列出连接器及各自连接状态；'connect' 为指定连接器发起授权；'reconnect' 逐个检查、只修复未连接的（'force': true 连正常的也重来，用于切换账户）。同一应用的第二个账户用 'connect' 加新的 'alias'：从用户话里挑一个简短的小写名字（如 'work'），拿不准就问。'status' 会列出每个连接器的账户；'rename' 给账户命名或改名。一次调用可传多个目标。\n\n在桌面端、终端界面与交互式命令行里，本调用会显示一张卡片，阻塞到所有应用连接完成、跳过或超时；结果的每个目标标为 connected / skipped / not_connected，不带链接。没有卡片的场合（单次运行、定时任务、消息平台），结果会为每个应用给出 connect_url，由用户自己在浏览器打开（绝不要代开）；请用户处理完告知，再查 'status'。托管连接器的工具调用返回 CONNECTION_REQUIRED 时，改用 'connect'。\n\nMCP 侧动作（每个目标都必须带 \"mcp\": true）：'install' 加入目录条目，'enable' 重新启用已被禁用的服务器，'authorize' 执行其 OAuth。它们会向用户显示审批卡片并阻塞到有结果。绝不要手工编辑 mcp_servers 配置——一律用本工具。用户在卡片上跳过或超时后，不要自行再问：不带该应用继续，或在对话里问一次。用户之后再次提到同一应用不算重复询问，照做。已连接的服务器，其工具名在结果里给出，可立即通过 tool_describe/tool_call 调用。没有卡片的场合 MCP 目标立即执行，结果说明发生了什么，并在需要时给出链接。本工具不能断开、删除或撤销账户——这刻意留给用户本人。被问到时如实说明，并指引用户去 Nous Portal（所在组织的连接器页面）或桌面端。",
-    "params": {
-      "action": "connect、reconnect 与 rename 只接受托管连接器的 slug；install、enable 与 authorize 只接受 mcp:true 的目标。",
-      "connectors": "目标列表。除 status 与 display 外每个动作都必填（例如 [\"gmail\", {\"name\": \"linear\", \"mcp\": true}]）；status 时可作筛选条件。裸名字表示托管连接器，因此 MCP 服务器必须用对象形式并带 \"mcp\": true。",
-      "force": "仅 reconnect 使用：即使应用已连接也重新发起授权（用于切换账户）。"
-    },
+    "en": "Connect hosted app accounts and install or manage plain MCP servers. Action 'status' inspects hosted connectors (Nous Portal) and plain MCP servers (every install; cached; supports kind/state/query). Hosted actions: display, connect, reconnect, rename (disconnecting is portal/desktop-only). Plain MCP actions (require mcp:true): install (add/update HTTP/OAuth or stdio server; pass url or command/args/cwd/headers/env/env_keys/auth; list secrets in env_keys and reference ${VAR} — never raw tokens or mcp-remote), enable, disable, remove, authorize. Plugin MCP servers are not modified here. Mutations require explicit user consent; Cron/headless runs are read-only. Connected tools are callable immediately via tool_describe/tool_call. Do not re-ask after a skip or timeout unless asked again.",
+    "description": "连接托管的应用程序账户，以及安装或管理普通 MCP 服务器。action 为 'status' 时同时检查托管连接器（Nous Portal）与普通 MCP 服务器（每次都实时查询并缓存，支持 kind、state、query 过滤）。托管类动作：display、connect、reconnect、rename（断开只能通过门户或桌面端操作）。普通 MCP 类动作（需传 mcp:true）：install（新增或更新 HTTP/OAuth 或 stdio 服务器；可传 url，或 command/args/cwd/headers/env/env_keys/auth；密钥名写进 env_keys 并以 ${变量} 的形式引用——绝不直接写明文令牌，也不要用 mcp-remote）、enable、disable、remove、authorize。插件自带的 MCP 服务器不在此处修改。任何变更都必须得到用户明确同意；定时任务与无人值守运行只能读取。已连接的工具可立即通过 tool_describe/tool_call 调用。用户跳过了或超时了，除非再次被问到，不要重复询问。",
     "params_en": {
-      "action": "connect, reconnect and rename take hosted connector slugs only; install, enable and authorize take mcp:true targets only.",
-      "connectors": "Targets. REQUIRED for every action but status and display (e.g. [\"gmail\", {\"name\": \"linear\", \"mcp\": true}]); optional filter for status.",
-      "force": "reconnect only: restart the authorization even if the app is connected (account switch)."
+      "action": "status checks hosted connectors and/or plain MCP servers; connect, reconnect, display and rename take hosted slugs; install, enable, disable, remove and authorize take mcp:true targets.",
+      "kind": "status only: filter by 'all' (default), 'hosted', or 'mcp'.",
+      "state": "status only: filter by connection state.",
+      "query": "status only: case-insensitive substring filter on server/connector name.",
+      "force": "reconnect only: restart authorization even if connected (account switch)."
     },
-    "en": "Connect the user's app accounts and install MCP servers. Two kinds: a hosted connector account (Gmail, Notion, ...) served through the tool gateway, and a local MCP server from the bundled catalog. Many names exist on both sides, so the user's own words decide: a target is MCP only when the user asks for an MCP server, a local server or an install, or when the name exists only as a catalog entry; otherwise it is hosted. A target the other side owns is refused with the call that does work. Hosted: 'status' lists connectors, their accounts and whether each is connected. 'display' (desktop only; elsewhere returns status) shows every connector and waits for Continue (300 s); put slugs to suggest in 'connectors'. Returns connected/newly_connected (+timed_out); the user saw the list, so do not repeat it. 'connect' starts an authorization for apps the user names; use it when a hosted connector tool call returns CONNECTION_REQUIRED. 'reconnect' checks each one and repairs only what is not connected. 'rename' names or renames an account. Pass SEVERAL slugs in one call. In the desktop app, the terminal UI and the interactive CLI the call shows the user a card and blocks until every app is connected, skipped, or the deadline passes; the result lists each target as connected / skipped / not_connected and never carries a link. Where no card exists (a one-shot run, a scheduled job, a messaging platform) the result carries a connect_url per app for the USER to open in a browser (never open it yourself); ask them to say when they are done, then use 'status'. MCP: 'install' adds a catalog entry, 'enable' re-enables a disabled configured server, 'authorize' runs its OAuth. They show the user an approval card and block until it settles; where no card exists the target runs at once and the result says what happened, with a link for the user to open when one is needed. A connected server's tools are named in the result and are callable at once through tool_describe/tool_call. Never hand-edit mcp_servers config — always use this tool. After a skip or a timeout, do not re-ask on your own: continue without the app or ask in chat. A later request from the USER for that same app is not a re-ask — run it. This tool can NOT disconnect, delete, or revoke an account — that is deliberately user-only. When asked, say so and direct the user to the Nous Portal (their org's Connectors page) or the desktop app."
+    "params": {
+      "action": "status 检查托管连接器与普通 MCP 服务器；connect、reconnect、display、rename 接受托管连接器的 slug；install、enable、disable、remove、authorize 只接受带 mcp:true 的目标。",
+      "kind": "仅 status 有效：按 'all'（默认）、'hosted' 或 'mcp' 过滤。",
+      "state": "仅 status 有效：按连接状态过滤。",
+      "query": "仅 status 有效：对服务器或连接器名称做不区分大小写的子串过滤。",
+      "force": "仅 reconnect 有效：即使已连接也重新走一遍授权（用于切换账户）。"
+    }
   },
   "manage_catalog": {
     "en": "Find and install Hermes catalog plugins and hub skills for the user. 'search' lists matches (id, kind, display, tier, platforms, installed) and changes nothing. 'install' shows the user one approval card with a row per item and blocks until every row is installed, skipped or failed, or the card is closed; the host installs each approved row into this chat's profile at the catalog's reviewed version, and turns on a catalog plugin that is installed but not enabled. Pass only catalog ids exactly as 'search' returns them; the host decides the source, version, profile and settings, and the user can change them on the card. Offer an install only for something the user asked for or agreed to.",

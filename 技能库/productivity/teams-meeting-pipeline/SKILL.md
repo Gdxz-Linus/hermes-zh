@@ -1,7 +1,7 @@
 ---
 name: teams-meeting-pipeline
-description: "用于通过 Microsoft Graph API 提取 Teams 会议转录文本、生成结构化纪要与调度重放。"
-version: 1.2.0
+description: "用于处理 Teams 会议摘要、作业重放与 Graph 订阅时。"
+version: 1.1.0
 author: Hermes Agent + Teknium
 license: MIT
 platforms: [linux, macos, windows]
@@ -10,111 +10,119 @@ prerequisites:
   commands: [hermes]
 metadata:
   hermes:
-    tags: [teams, 微软会议, 会议纪要, 语音转录, graph-api, 自动化调度, 行动清单]
-    category: productivity
-    related_skills: [meeting-action-items, chinese-official-writing]
+    tags: [Teams, Microsoft Graph, Meetings, Productivity, Operations]
+    # Channel-gated: this pipeline only makes sense on the Teams gateway
+    # channel (and in cron jobs, where its scheduled summary/replay work
+    # actually runs). Hidden from every other session's skills index.
+    session_platforms: [teams, cron]
+    related_docs:
+      - /docs/guides/microsoft-graph-app-registration
+      - /docs/user-guide/messaging/teams-meetings
+      - /docs/guides/operate-teams-meeting-pipeline
 ---
 
-# Microsoft Teams 会议转录与纪要自动化管理指南
+# Teams 会议流水线
 
-## 概述
+只要用户问到 Microsoft Teams 会议摘要、转录文本、录制文件、行动项、Graph 订阅，或任何关于 Teams 会议流水线的运维问题，就使用本技能。本技能适用于任何语言——下列触发词仅为示例，并非完整清单。
 
-指导在终端环境中使用 `hermes teams-pipeline` 系列命令，连接 Microsoft Graph API，实现对 Microsoft Teams 会议的生命周期管理。涵盖自动获取会议转录文本、提取核心议定事项与待办行动清单、排查会议任务流转状态、重放失败任务以及管理 Graph Webhook 事件订阅。
+所有面向运维者的操作都是通过终端工具执行的 `hermes teams-pipeline` 子命令。本流水线没有新增的模型工具——命令行就是操作界面。
 
-## 适用场景
+## 何时使用本技能
 
-- “帮我提取刚才结束的 Teams 会议转录记录，并生成结构化会议纪要”
-- “检查 Teams 会议流水线状态，查看最近处理了哪些会议任务”
-- “某次会议纪要未能成功生成，需要重新运行（重放）该任务”
-- “检查或更新 Microsoft Graph 的会议事件通知订阅，防止推送中断”
+用户正在要求：
+- 总结一场 Teams 会议／提取行动项／取出会议记录
+- 检查流水线状态、查看某条已存储的会议作业，或查看最近的会议
+- 重放／重跑某条失败的、或需要重新生成摘要的已存储作业
+- 修改环境变量或配置后校验 Microsoft Graph 的配置
+- 排查“会议摘要从未送达”或“没有新会议在入库”的问题
+- 管理 Graph webhook 订阅（创建、续期、删除、查看）
+- 搭建自动化的订阅续期（见下方陷阱）
 
----
+多语言触发词示例（非完整清单）：
+- 英语：“summarize the Teams meeting”、“pipeline status”、“replay job X”
+- 土耳其语：“Teams meeting özetle”、“action item çıkar”、“toplantı notu”、“pipeline durumu”、“replay job”
 
-## 一、 前置准备与身份凭据检查
+## 前置条件
 
-在使用该功能前，需确认 `$HERMES_HOME/.env` 中已配置 Azure 应用程序凭据：
+`hermes teams-pipeline` 命令行来自官方 `teams-pipeline` 目录插件，该插件需主动启用，默认不安装。若 `hermes teams-pipeline --help` 报未知命令而失败，请安装它（曾启用旧版内置 `teams_pipeline` 插件的配置档案会在 `hermes update` 时自动获得该插件）：
 
 ```bash
-MSGRAPH_TENANT_ID=你的微软租户ID
-MSGRAPH_CLIENT_ID=你的Azure应用客户端ID
-MSGRAPH_CLIENT_SECRET=你的应用机密密钥
+hermes plugins install teams-pipeline --enable
 ```
 
-- **验证连通性**：
-  配置完成后，运行以下指令验证与微软 Graph 服务的认证连接是否正常：
-  ```bash
-  hermes teams-pipeline status
-  ```
+然后确认以下变量已在 `${HERMES_HOME:-~/.hermes}/.env` 中设置：
 
----
-
-## 二、 核心操作命令矩阵
-
-所有运维与管理操作均统一通过 `hermes teams-pipeline` 命令行执行：
-
-### 1. 流水线运行状态检查
-查看会议处理后台是否正常运转、最近接收的会议任务数量以及有无堆积：
 ```bash
-hermes teams-pipeline status
+MSGRAPH_TENANT_ID=...
+MSGRAPH_CLIENT_ID=...
+MSGRAPH_CLIENT_SECRET=...
 ```
 
-### 2. 查看近期会议任务清单
-列出最近捕获并处理的 Teams 会议记录与对应的任务编号：
+若缺少其中任何一项，请引导用户查阅 Azure 应用注册指南 `/docs/guides/microsoft-graph-app-registration`——流水线要能工作，需要一个已获管理员同意的 Graph 应用程序权限的 Azure AD 应用注册。
+
+## 命令参考
+
+### 状态与检查（从这里开始）
+
 ```bash
-hermes teams-pipeline list-jobs --limit 10
+hermes teams-pipeline validate              # config snapshot — run first after any change
+hermes teams-pipeline token-health          # Graph token status
+hermes teams-pipeline token-health --force-refresh   # force a fresh token acquisition
+hermes teams-pipeline list                  # recent meeting jobs
+hermes teams-pipeline list --status failed  # only failed jobs
+hermes teams-pipeline show <job-id>         # full detail of one job
+hermes teams-pipeline subscriptions         # current Graph webhook subscriptions
 ```
 
-### 3. 查看特定会议详情与转录文本
-查看指定任务的原始会议主题、参会人员、录音转录文本以及已生成的纪要：
+### 重跑／调试
+
 ```bash
-hermes teams-pipeline show-job <任务编号>
+hermes teams-pipeline run <job-id>          # re-fetch + re-summarize a stored job (delivers nowhere)
+hermes teams-pipeline fetch --meeting-id <id>   # dry-run: resolve meeting + transcript without persisting
+hermes teams-pipeline fetch --join-web-url "<url>"   # dry-run by join URL
+hermes teams-pipeline fetch --join-web-url "<url>" --organizer-user-id <id>   # organizer-scoped lookup (required for /meet/ short URLs)
 ```
 
-### 4. 重新执行任务（重放）
-如果某次会议因大模型响应超时或网络波动导致纪要生成失败，可直接指定任务编号进行重放，无需重新拉取会议音频：
+### 订阅管理
+
 ```bash
-hermes teams-pipeline replay-job <任务编号>
+hermes teams-pipeline subscribe \
+  --resource communications/onlineMeetings/getAllTranscripts \
+  --notification-url https://<your-public-host>/msgraph/webhook \
+  --client-state "$MSGRAPH_WEBHOOK_CLIENT_STATE"
+
+hermes teams-pipeline renew-subscription <sub-id> --expiration <iso-8601>
+hermes teams-pipeline delete-subscription <sub-id>
+hermes teams-pipeline maintain-subscriptions            # renew near-expiry ones
+hermes teams-pipeline maintain-subscriptions --dry-run  # show what would be renewed
 ```
 
-### 5. 管理微软 Graph 管理事件通知订阅（Webhook）
-为了让 Teams 在会议结束时主动通知 Hermes，依赖 Graph 订阅机制：
-- **查看当前有效的订阅状态与过期时间**：
-  ```bash
-  hermes teams-pipeline list-subscriptions
-  ```
-- **为即将到期的订阅执行续期**：
-  ```bash
-  hermes teams-pipeline renew-subscription <订阅ID>
-  ```
-- **重新创建全量订阅**：
-  ```bash
-  hermes teams-pipeline create-subscription
-  ```
+## 常见请求的决策树
 
----
+- 用户问“为什么今天这场会议的摘要没收到？”→ 先用 `list --status failed`，再对相关行执行 `show <job-id>`。若该作业根本不存在，检查 `subscriptions`——webhook 可能已过期（见下方陷阱）。
+- 用户问“配置是否正常工作？”→ 依次执行 `validate`、`token-health`、`subscriptions`。三项均通过后，安排一场测试会议，并用 `list` 检查是否出现新行。
+- 用户问“重跑会议 X 的摘要”→ 用 `list` 找到作业 ID，用 `run <job-id>` 重新生成摘要（它不会重新发送摘要：用 `show <job-id>` 读取，并由你自己投递）。若再次失败，用 `show <job-id>` 查看错误，并用 `fetch --meeting-id` 试运行产物解析。
+- 用户问“把会议 X 加入流水线”→ 通常不需要——流水线由订阅驱动，而非逐场会议驱动。若他们希望总结某场特定的历史会议，用 `fetch` 拉取转录文本，并在创建作业后执行 `run`。
 
-## 三、 会议纪要生成标准与输出规范
+## 关键陷阱：Graph 订阅会在 72 小时后过期
 
-在解析转录文本并输出最终纪要时，必须遵循标准四段式结构（结合 `meeting-action-items` 规范）：
-1. **会议基本信息**：明确会议主题、召开时间、组织人与参会人员；
-2. **核心背景与讨论要点**：陈述讨论议题的技术与业务背景，概括核心争论点；
-3. **议定决策事项**：清晰列出会议最终定调的技术选型与业务决定；
-4. **行动项清单（责任到人）**：采用表格形式明确“事项说明 + 责任人员 + 明确交付截止日期”。
+Microsoft Graph 将 webhook 订阅的上限设为 72 小时，且**不会自动续期**。若未安排 `maintain-subscriptions`，则任何一次手工创建订阅之后 3 天起，会议通知会静默停止送达。
 
----
+当用户报告“流水线昨天还好用，今天什么都收不到”时：
+1. 执行 `hermes teams-pipeline subscriptions`——若结果为空，或所有条目的 `expirationDateTime` 都早于当前时间，原因即在此。
+2. 按上文所示用 `subscribe` 重新创建。
+3. **立即搭建自动续期**，方式可以是 `hermes cron add`、systemd 定时器或普通 crontab。运维手册 `/docs/guides/operate-teams-meeting-pipeline#automating-subscription-renewal-required-for-production` 给出了三种方案。12 小时间隔是安全的（相对 72 小时上限有 6 倍余量）。
 
-## 四、 常见问题与排查指南
+## 其他陷阱
 
-1. **会议结束但未收到纪要推送**：
-   - 检查 Graph 订阅是否已过期（微软 Webhook 订阅最长有效期为 3 天，必须配合定时任务定期续期）；
-   - 检查组织管理员是否已对该租户启用了“允许录制与会议转录”策略；若会议未开启云端转录，API 将无法获取文本。
-2. **凭据认证报错（401 Unauthorized）**：
-   - 确认 Azure 控制台中该应用已被授予 `OnlineMeetings.Read.All` 与 `OnlineMeetingTranscript.Read.All` 应用程序权限，并且已由全局管理员点击“授予管理员许可”。
+- **转录文本尚未生成。** 会议结束后 Teams 需要一段时间来生成转录产物。对刚结束的会议执行 `fetch --meeting-id` 可能返回空。等待 2—5 分钟后重试，或者让 Graph webhook 自然驱动入库。
+- **投递模式不匹配。** 若摘要已生成（`list` 显示成功）但在 Teams 中什么也没出现，请检查 `platforms.teams.extra.delivery_mode` 以及匹配的目标配置（`incoming_webhook_url` 或 `chat_id` 或 `team_id`+`channel_id`）。写入方从 config.yaml 或 `TEAMS_*` 环境变量读取这些配置。
+- **Graph 应用权限。** 令牌获取干净（`token-health` 通过），但权限补加之后管理员同意未重新授予时，Graph API 调用会返回 401/403。请让用户回到 Azure 门户的应用注册页面，再次点击“Grant admin consent”。
 
----
+## 相关文档
 
-## 五、 检查核对清单
-
-- [ ] 是否已核验 Azure AD 凭据与权限，且测试状态命令返回正常？
-- [ ] 订阅列表中的过期时间是否处于有效窗口期内？
-- [ ] 生成的会议纪要是否完整包含了议定决策与明确责任人的待办行动项？
+当用户需要的深度超出本技能范围时，指引其查阅以下文档：
+- Azure 应用注册流程：`/docs/guides/microsoft-graph-app-registration`
+- 完整流水线配置：`/docs/user-guide/messaging/teams-meetings`
+- 运维手册（续期自动化、故障排查、上线检查清单）：`/docs/guides/operate-teams-meeting-pipeline`
+- webhook 监听器配置：`/docs/user-guide/messaging/msgraph-webhook`

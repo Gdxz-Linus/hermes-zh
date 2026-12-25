@@ -47,6 +47,10 @@ def scan_installed_tools(repo: Path) -> dict:
     # 核心工具除了 tools/*.py，还有 tools/connectors/ 下按 registry.register 注册的
     # （如 manage_connections），只扫顶层目录会把它误判成「已删除」。
     paths = sorted(tools_dir.glob("*.py")) + sorted((tools_dir / "connectors").glob("*.py"))
+    # 1.0.3 起 read_file、write_file、patch、search_files 移到了
+    # tools/builtin/files/ 下，只扫上面两处会把它们误判成「删减」；
+    # 这里递归补扫 tools/builtin，覆盖内置工具的子目录布局。
+    paths += sorted((tools_dir / "builtin").rglob("*.py"))
     for path in paths:
         source = path.read_text(encoding="utf-8", errors="ignore")
         for name, data in lib.extract_tool_schemas(source).items():
@@ -107,45 +111,72 @@ def scan_installed_plugin_tools(plugins_root: Path, *, require_git: bool = True)
 def scan_installed_prompts(repo: Path, workdir: Path, mapping: dict) -> dict:
     """扫描当前安装版本的提示词模块，提取英文常量。
 
-    mapping 同时用于限定 session_rules 补扫的收录范围与常量归属。
+    带斜杠的条目的路径相对 repo 根目录（如 hermes_cli/init_command 对应
+    repo/hermes_cli/init_command.py），映射键取最后一段（init_command）；
+    不带斜杠的条目仍从 repo/agent/ 读取。
+
+    mapping 同时用于限定 session_rules、agent 补扫的收录范围与常量归属。
     """
     prompts: dict = {}
     for module in lib.PROMPT_MODULES:
-        path = repo / "agent" / f"{module}.py"
+        if "/" in module:
+            module_key = module.rsplit("/", 1)[-1]
+            path = repo / f"{module}.py"
+        else:
+            module_key = module
+            path = repo / "agent" / f"{module}.py"
         if not path.exists():
             continue
         source = path.read_text(encoding="utf-8", errors="ignore")
         consts = lib.extract_prompt_consts(
-            source, module_name=f"probe_{module}", workdir=workdir
+            source, module_name=f"probe_{module_key}", workdir=workdir
         )
         for name, value in consts.items():
-            prompts.setdefault(module, {})[name] = value
+            prompts.setdefault(module_key, {})[name] = value
 
-    # 0.23.6 起，部分提示词常量被搬到了 session_rules/turns.py。只扫 agent/
-    # 会把这些常量误判成「已删除」，所以这里补扫 session_rules 下的 py 文件。
-    # 文件所在目录并不等于常量的逻辑归属：只接收映射表已登记的名字，并归回
-    # 登记它的模块；同名常量保留先扫到的 agent 版本，已有条目不覆盖。
+    # 0.23.6 起，部分提示词常量被搬到了 session_rules/turns.py；1.0.8 起，
+    # _LEAN_ANCHOR_HEADING 又搬到了 agent/anchors.py。只扫固定模块会把它们
+    # 误判成「已删除」，所以这里同时补扫 session_rules 与 agent 两个目录的
+    # 顶层 py 文件。
+    # 文件所在目录并不等于常量的逻辑归属：只接收映射表已登记且前面没扫到的
+    # 名字，并归回登记它的模块；同名常量保留先扫到的版本，已有条目不覆盖。
     owners: dict[str, str | None] = {}
     for module, consts in mapping.items():
         for name in consts:
             # 跨模块重名时无法判断原始归属，宁可不收，避免归错模块。
             owners[name] = None if name in owners else module
-    rules_dir = repo / "session_rules"
-    if rules_dir.is_dir():
-        for path in sorted(rules_dir.glob("*.py")):
+
+    pending = {
+        name
+        for name, owner in owners.items()
+        if owner is not None and name not in prompts.get(owner, {})
+    }
+    for dirname in ("session_rules", "agent"):
+        if not pending:
+            break
+        extra_dir = repo / dirname
+        if not extra_dir.is_dir():
+            continue
+        for path in sorted(extra_dir.glob("*.py")):
+            if not pending:
+                break
             source = path.read_text(encoding="utf-8", errors="ignore")
+            # 源码里没有待补名字时跳过，避免对无关模块执行临时导入。
+            if not any(name in source for name in pending):
+                continue
             consts = lib.extract_prompt_consts(
                 source,
-                module_name=f"probe_session_rules_{path.stem}",
+                module_name=f"probe_{dirname}_{path.stem}",
                 workdir=workdir,
             )
             for name, value in consts.items():
                 owner = owners.get(name)
-                if owner is None:
+                if owner is None or name not in pending:
                     continue
                 module_consts = prompts.setdefault(owner, {})
                 if name not in module_consts:
                     module_consts[name] = value
+                    pending.discard(name)
     return prompts
 
 

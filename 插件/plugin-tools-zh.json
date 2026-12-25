@@ -385,5 +385,121 @@
       "instruction": "可选，语义提取的附加处理说明。",
       "wait": "是否等到处理完成再返回。"
     }
+  },
+  "mobile_devices": {
+    "en": "List current devices, selected calendars (IDs/names), Health categories shared with this Hermes profile (health_metrics to read, health_write_metrics to log). Refresh this after the user changes sharing and before claiming which calendars are accessible; earlier conversation may be stale. Enable individual access in Hermes Agent Settings → Device Access.",
+    "description": "列出当前设备、已选日历（编号与名称），以及共享给当前 Hermes 配置档的健康类目（health_metrics 可读，health_write_metrics 可写）。用户改过共享设置之后、以及在断定哪些日历可访问之前，都重新调用一次；此前的对话内容可能已经过期。单项授权在 Hermes Agent 的「设置 → 设备访问」里开启。 用户在界面上看不到这次调用的结果：请把他们要的数据写进你的回复里。",
+    "params_en": {},
+    "params": {}
+  },
+  "mobile_request_result": {
+    "en": "Read a previous device request. Pending is not success. Check status and observed_at before using results.",
+    "description": "读取此前某次设备请求的结果。处于等待状态不等于成功。使用结果之前，先看 status 与 observed_at。 用户在界面上看不到这次调用的结果：请把他们要的数据写进你的回复里。",
+    "params_en": {},
+    "params": {}
+  },
+  "mobile_calendar_events": {
+    "en": "Read events only from calendars shared with this agent, in a range of at most 31 days.",
+    "description": "只从共享给本智能体的日历里读取事件，时间范围最长 31 天。 用户在界面上看不到这次调用的结果：请把他们要的数据写进你的回复里。",
+    "params_en": {},
+    "params": {}
+  },
+  "mobile_calendar_create": {
+    "en": "Create one event in a shared writable calendar. Pass calendar_id from mobile_devices, or use the shared default/only writable calendar.",
+    "description": "在共享的可写日历里新建一个事件。calendar_id 用 mobile_devices 返回的值；只有一个可写日历时可以省略，默认就用它。 用户在界面上看不到这次调用的结果：请把他们要的数据写进你的回复里。",
+    "params_en": {},
+    "params": {}
+  },
+  "mobile_reminders_list": {
+    "en": "Read reminders, newest page first: incomplete ones by default (soonest due first, undated last), or completed ones (most recently completed first, from the last year unless completed_start says otherwise). Filter by due date range, completion date range, lists and text. Each reminder has id, title, list and list_id, notes (shortened), priority, and due (a date and time) or due_date with all_day. The result also lists the user's Reminders lists (id, title, writable, default), total matches and next_offset; page with offset = next_offset rather than widening the range.",
+    "description": "读取提醒事项，最新的分页在前：默认读未完成的（按到期时间由近到远，无日期的排最后），也可以读已完成项（按完成时间由近到远，默认回溯一年，除非用 completed_start 另行指定）。可按到期时间范围、完成时间范围、清单与文字过滤。每条提醒带 id、标题、所属清单及其 id、备注（截断）、优先级，以及 due（含具体时刻）或 due_date 加 all_day。结果里还会列出用户的提醒清单（id、标题、是否可写、是否默认）、总匹配数与 next_offset；翻页时把 offset 设成 next_offset，不要靠扩大范围来凑。 用户在界面上看不到这次调用的结果：请把他们要的数据写进你的回复里。",
+    "params_en": {},
+    "params": {}
+  },
+  "mobile_reminder_create": {
+    "en": "Create one reminder, in the default list unless list_id or list names another writable one.",
+    "description": "新建一条提醒，默认放进默认清单，除非用 list_id 或 list 指定了另一个可写清单。 用户在界面上看不到这次调用的结果：请把他们要的数据写进你的回复里。",
+    "params_en": {},
+    "params": {}
+  },
+  "mobile_reminder_update": {
+    "en": "Change one reminder identified by a previous list or create result; only the fields given change; nothing is deleted. Move it to another list with list_id or list, set due (date and time) or due_date (all day) or clear_due, set priority, or reopen it with completed false.",
+    "description": "按此前列表或创建结果里的条目，修改一条提醒；只改给出的字段，不删除任何内容。可以用 list_id 或 list 移到别的清单，设置 due（含具体时刻）或 due_date（全天），或 clear_due 清掉到期时间，设置优先级，或用 completed 传 false 重新打开。 用户在界面上看不到这次调用的结果：请把他们要的数据写进你的回复里。",
+    "params_en": {},
+    "params": {}
+  },
+  "mobile_health_summary": {
+    "en": "Read only Health categories shared with this agent for a health, fitness, nutrition or sleep question, over a range of up to two years (end is exclusive). Request the entire range in ONE call; never one call per day. The answer lists buckets (start, end) for the interval in the device time zone. metrics.<category> holds each measured category: summed ones (steps, distance, energy, exercise, nutrition, water) give unit, total and series (one total per bucket); others (heart rate, HRV, weight, blood oxygen, ...) give unit, average, minimum, maximum, latest (value, date) and series (one average per bucket). blood_pressure has systolic and diastolic. sleep gives asleep, in-bed, awake and stage hours (core, deep, REM) plus nights (each with its stages); mindfulness gives sessions, total minutes and series; workouts lists up to 60 newest workouts with activity_type, duration, source, statistics (energy, distance, heart rate, power, cadence, ...), elevation, weather, laps, pauses, effort scores and multisport activities. Unshared categories are omitted; null means no readable data, never zero.",
+    "description": "只在健康、健身、营养或睡眠类问题下，读取共享给本智能体的健康类目，时间范围最长两年（end 不含）。**整个区间用一次调用取完，绝不要按天逐次调用。** 返回结果给出按设备时区划分的各个桶（start、end）。metrics.<类目> 下是每个被测类目：求和型（步数、距离、能量、运动、营养、饮水）给单位、合计与序列（每个桶一个合计值）；其余（心率、心率变异性、体重、血氧等）给单位、平均值、最小值、最大值、最新值（含日期）与序列（每个桶一个平均值）。blood_pressure 含收缩压与舒张压。sleep 给入睡、在床、清醒与各睡眠阶段（核心、深睡、快速眼动）的时长，另加每晚明细（各带自己的阶段）；mindfulness 给场次、总分钟数与序列；workouts 列出最新最多 60 次锻炼，含活动类型、时长、来源、统计（能量、距离、心率、功率、步频等）、爬升、天气、分段、暂停、努力度评分与多项目锻炼。未共享的类目直接不出现；null 表示没有可读数据，绝不等于零。 用户在界面上看不到这次调用的结果：请把他们要的数据写进你的回复里。",
+    "params_en": {},
+    "params": {}
+  },
+  "mobile_health_log": {
+    "en": "Log entries to Apple Health, only in categories this agent may log (health_write_metrics in mobile_devices), such as a glass of water, a coffee, a meal's nutrients, a weight reading or a meditation. Confirm amounts the user did not state before logging. Each entry becomes its own Health sample; nothing existing is changed or deleted.",
+    "description": "把记录写入 Apple 健康，只能写本智能体获准写入的类目（见 mobile_devices 的 health_write_metrics），例如一杯水、一杯咖啡、一顿饭的营养、一次体重读数或一次冥想。用户没说清的用量，先确认再记。每条记录各自成为一条健康样本；不修改也不删除任何已有数据。 用户在界面上看不到这次调用的结果：请把他们要的数据写进你的回复里。",
+    "params_en": {
+      "date": "ISO 8601 date and time with timezone when it happened. Defaults to now; at most a year ago.",
+      "food": "Optional food or drink name, saved with nutrition entries."
+    },
+    "params": {
+      "date": "记录发生的时间，ISO 8601 格式并带时区。默认当前时间，最早不超过一年前。",
+      "food": "可选的食物或饮品名称，随营养类记录一起保存。"
+    }
+  },
+  "mobile_location": {
+    "en": "Request current location. Background requests may be unavailable; inspect timestamp and accuracy.",
+    "description": "请求当前位置。后台请求可能不可用；拿到后要检查时间戳与精度。 用户在界面上看不到这次调用的结果：请把他们要的数据写进你的回复里。",
+    "params_en": {},
+    "params": {}
+  },
+  "mobile_alarms_list": {
+    "en": "List the alarms and timers Hermes Agent set on the device for this agent, with their id, label, kind, state, and schedule or fire time. Alarms in Apple's Clock app are not visible.",
+    "description": "列出 Hermes Agent 在本智能体名下设置到设备上的闹钟与计时器，含 id、标签、类型、状态，以及计划时间或响铃时间。Apple「时钟」应用里自建的闹钟不在此列。 用户在界面上看不到这次调用的结果：请把他们要的数据写进你的回复里。",
+    "params_en": {},
+    "params": {}
+  },
+  "mobile_alarm_create": {
+    "en": "Set one alarm on the device that rings through Silent mode and Focus. Pass either at (one alarm at a date and time) or time (HH:MM on the device's clock, the next occurrence), optionally with weekdays to repeat weekly. The user can snooze it.",
+    "description": "在设备上设一个能穿透静音与专注模式的闹钟。用 at（指定日期与时刻的一次性闹钟）或 time（设备本地时间的 HH:MM，取下一次到点），可另加 weekdays 按周重复。用户可以稍后响铃。 用户在界面上看不到这次调用的结果：请把他们要的数据写进你的回复里。",
+    "params_en": {
+      "time": "24-hour HH:MM in the device's local time",
+      "weekdays": "Repeat on these days. Only with time.",
+      "label": "Short title shown when it rings, at most 100 characters"
+    },
+    "params": {
+      "time": "设备本地时间，24 小时制 HH:MM。",
+      "weekdays": "在这些星期几重复。只能与 time 一起用。",
+      "label": "响铃时显示的短标题，最多 100 个字符。"
+    }
+  },
+  "mobile_timer_start": {
+    "en": "Start one countdown timer on the device. It shows on the Lock Screen and Dynamic Island and rings when it ends.",
+    "description": "在设备上启动一个倒计时。它会显示在锁屏与灵动岛上，到点响铃。 用户在界面上看不到这次调用的结果：请把他们要的数据写进你的回复里。",
+    "params_en": {
+      "label": "Short title, at most 100 characters"
+    },
+    "params": {
+      "label": "短标题，最多 100 个字符。"
+    }
+  },
+  "mobile_alarm_cancel": {
+    "en": "Cancel one alarm or timer identified by a previous mobile_alarms_list, mobile_alarm_create, or mobile_timer_start result.",
+    "description": "取消此前 mobile_alarms_list、mobile_alarm_create 或 mobile_timer_start 结果里的某个闹钟或计时器。 用户在界面上看不到这次调用的结果：请把他们要的数据写进你的回复里。",
+    "params_en": {},
+    "params": {}
+  },
+  "mobile_contacts_search": {
+    "en": "Look up one person in the user's contacts by name, email address, or phone number, to reach them or to answer a question about their details. Search returns only matches; there is no way to list the address book. Only the detail categories the user shared are returned, and iOS may limit the search to contacts the user picked. Do not save returned details to memory unless the user asks.",
+    "description": "按姓名、邮箱或电话号码，在用户通讯录里查找某个人，用于联系对方或回答关于其信息的提问。搜索只返回命中项；没有办法列出整个通讯录。只返回用户已共享的详情类目，且 iOS 可能把搜索范围限制在用户挑选过的联系人内。除非用户明确要求，不要把返回的详情写进记忆。 用户在界面上看不到这次调用的结果：请把他们要的数据写进你的回复里。",
+    "params_en": {
+      "query": "A name, email address, or phone number to match. Required.",
+      "limit": "Maximum matches to return. Default 5.",
+      "fields": "Optional subset of shared contact details. Defaults to everything this agent is allowed to read. Ask for only what the task needs."
+    },
+    "params": {
+      "query": "用于匹配的姓名、邮箱地址或电话号码。必填。",
+      "limit": "最多返回几条命中。默认 5。",
+      "fields": "可选的共享联系人详情子集。默认返回本智能体获准读取的全部内容，只取任务需要的部分。"
+    }
   }
 }

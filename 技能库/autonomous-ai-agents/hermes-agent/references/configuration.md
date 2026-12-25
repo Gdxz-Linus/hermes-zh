@@ -55,7 +55,7 @@
 | `kanban` | 多智能体工作队列工具（只对工作进程开放） |
 | `debugging` | 额外的内省工具（默认关闭） |
 | `safe` | 面向受限会话的最小低风险工具集 |
-| `discord`、`discord_admin` | 服务集成（需对应凭据）。`homeassistant`（`ha_*` 工具）、`spotify`（`spotify_*` 工具）、`yuanbao`（`yb_*` 工具）以及 `feishu_doc` / `feishu_drive`（`feishu_*` 工具）都不是内置的：它们来自 `homeassistant` / `spotify` / `yuanbao` / `feishu` 目录插件（`hermes plugins install <名称>`） |
+| `discord`、`discord_admin` | 服务集成（需对应凭据）。`homeassistant`（`ha_*` 工具）、`spotify`（`spotify_*` 工具）、`yuanbao`（`yb_*` 工具）以及 `feishu_doc` / `feishu_drive`（`feishu_*` 工具）都不是内置的：它们来自 `homeassistant` / `spotify` / `yuanbao` / `feishu` 目录插件（`hermes plugins install <name>`） |
 
 Camofox 已不再内置：`hermes plugins install camofox` 会把它作为独立的 `camofox` 工具集装上，
 带有自己的浏览器工具。已有的 Camofox 配置会在 `hermes update` 时自动迁移。

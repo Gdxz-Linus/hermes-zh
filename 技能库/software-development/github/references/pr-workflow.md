@@ -88,28 +88,6 @@ Longer explanation if needed. Wrap at 72 characters.
 
 Types: `feat`, `fix`, `refactor`, `docs`, `test`, `ci`, `chore`, `perf`
 
-**Rewriting existing commit messages (local, unpushed commits only):**
-When a user asks to reword unpushed commit messages without changing content,
-the reliable non-interactive method is: create a temp branch from origin,
-`git cherry-pick` each commit in order and `git commit --amend -m "<new msg>"`
-after each, then fast-forward the real branch (`git checkout main && git
-reset --hard <temp-branch-tip>`) and delete the temp branch. For a single
-message deep in the chain, `git filter-branch --msg-filter 'python script.py'
-<base>..HEAD` works — the filter script receives the old message on stdin and
-prints the replacement (match on a substring of the first line); set
-`FILTER_BRANCH_SQUELCH_WARNING=1`, stash working-tree changes first, and put
-the filter script at a path WITHOUT non-ASCII characters (non-ASCII in the
-script path breaks the filter's subprocess on Windows/MSYS).
-- NEVER rewrite messages of commits already pushed — force-pushing public
-  history requires explicit user request and `--force-with-lease`.
-- After any message rewrite, verify: `git log --format='%h %s' origin/main..HEAD`
-  AND `git diff <old-tip> <new-tip>` must be EMPTY (messages changed, zero
-  content drift). A non-empty diff means the rewrite corrupted content.
-- Do NOT try to "improve" history granularity while rewording (squashing
-  topic commits, splitting mixed ones): files crossed between topics make
-  file-level re-grouping error-prone; reword only, keep structure identical
-  unless the user explicitly asks for re-grouping.
-
 ## 3. Pushing and Creating a PR
 
 ### Push the Branch (same either way)
@@ -255,8 +233,10 @@ curl -s -L \
   -H "Authorization: token $GITHUB_TOKEN" \
   https://api.github.com/repos/$OWNER/$REPO/actions/runs/$RUN_ID/logs \
   -o ~/.hermes/cache/scratch/ci-logs.zip
-cd ~/.hermes/cache/scratch && unzip -o ci-logs.zip -d ci-logs && cat ci-logs/*.txt
+cd ~/.hermes/cache/scratch && unzip -o ci-logs.zip -d ci-logs
 ```
+
+Then `read_file` the job logs under `ci-logs/` (`search_files` for `error|FAILED` there finds the failing step).
 
 ### Step 2: Fix and Push
 

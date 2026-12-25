@@ -1,113 +1,195 @@
 ---
 name: maps
-description: "用于基于 OpenStreetMap 与 OSRM 进行地理编码、兴趣点检索、路线规划与距离测算。"
-version: 1.3.0
-author: Hermes Agent
+description: "用于通过 OpenStreetMap/OSRM 进行地理编码、兴趣点检索、路线规划与时区查询时。"
+version: 1.2.0
+author: Mibayy
 license: MIT
 platforms: [linux, macos, windows]
 metadata:
   hermes:
-    tags: [地图服务, 地理编码, 兴趣点检索, 路线规划, 导航指引, 距离测算, openstreetmap, osrm]
+    tags: [maps, geocoding, places, routing, distance, directions, nearby, location, openstreetmap, nominatim, overpass, osrm]
     category: productivity
     requires_toolsets: [terminal]
+    supersedes: [find-nearby]
 ---
 
-# 地图地理信息与路线规划指南（OpenStreetMap / OSRM）
+# Maps 技能
 
-## 概述
+基于免费开放数据源的位置智能。8 条命令，44 个 POI
+类别，零依赖（仅使用 Python 标准库），无需 API 密钥。
 
-指导基于开源的 OpenStreetMap（Nominatim 引擎）、Overpass API 以及 OSRM 路由引擎，在终端环境中免 API 密钥进行地理位置智能查询。支持地名转经纬度坐标（地理编码）、坐标转详细地址（逆地理编码）、周边设施与兴趣点（POI）检索、两地距离与通行耗时测算，以及分段路线导航指引。
+数据源：OpenStreetMap/Nominatim、Overpass API、OSRM、TimeAPI.io。
 
-## 适用场景
+本技能取代旧的 `find-nearby` 技能 —— find-nearby 的全部
+功能均由下文的 `nearby` 命令覆盖，并提供相同的
+`--near "<place>"` 快捷方式与多类别支持。
 
-- “查询某个地名或大厦的具体经纬度坐标”
-- “根据当前经纬度位置，查找方圆 1 公里内的医院、药店或充电桩”
-- “测算从 A 地驾车到 B 地的实际行驶路线距离与预估通行时间”
-- “获取从起点到终点的分段转弯行驶导航路线”
-- “查询特定城市或经纬度所在的时区与标准时间偏移”
+## 何时使用
 
----
+- 用户发送 Telegram 位置图钉（消息中含纬度/经度）→ `nearby`
+- 用户需要某个地名的坐标 → `search`
+- 用户已有坐标并需要地址 → `reverse`
+- 用户询问附近的餐厅、医院、药店、酒店等 → `nearby`
+- 用户需要驾车/步行/骑行距离或行程时间 → `distance`
+- 用户需要两地之间的逐步导航 → `directions`
+- 用户需要某位置的时区信息 → `timezone`
+- 用户需要在地理区域内检索 POI → `area` + `bbox`
 
-## 一、 核心执行入口
+## 前提条件
 
-所有功能均由内置的 Python 客户端脚本提供（零第三方依赖，纯标准库运行）：
+Python 3.8+（仅使用标准库 —— 无需 pip 安装）。
+
+脚本路径：`~/.hermes/skills/maps/scripts/maps_client.py`
+
+## 命令
 
 ```bash
-# 客户端脚本相对路径
-MAPS_CLIENT=scripts/maps_client.py
+MAPS=~/.hermes/skills/maps/scripts/maps_client.py
 ```
 
----
+### search — 对地名进行地理编码
 
-## 二、 八大常用功能命令范式
-
-### 1. 地名地理编码（地名 $	o$ 经纬度坐标）
-输入地名或建筑物名称，返回其精确的经纬度与格式化地址：
 ```bash
-python scripts/maps_client.py search "深圳市南山区科技园"
+python $MAPS search "Eiffel Tower"
+python $MAPS search "1600 Pennsylvania Ave, Washington DC"
 ```
 
-### 2. 逆地理编码（经纬度坐标 $	o$ 详细物理地址）
-输入纬度和经度，反查其行政区划与街道门牌：
+返回：lat、lon、显示名称、类型、边界框、重要性评分。
+
+### reverse — 由坐标得到地址
+
 ```bash
-python scripts/maps_client.py reverse 22.5431 113.9534
+python $MAPS reverse 48.8584 2.2945
 ```
 
-### 3. 周边兴趣点检索
-在指定坐标周边检索特定类别的便民设施或场所：
+返回：完整地址分解（街道、城市、州/省、国家、邮编）。
+
+### nearby — 按类别查找地点
+
 ```bash
-# 检索指定坐标周边 1000 米内的医院与药店
-python scripts/maps_client.py nearby 22.5431 113.9534 --radius 1000 --category hospital,pharmacy
+# By coordinates (from a Telegram location pin, for example)
+python $MAPS nearby 48.8584 2.2945 restaurant --limit 10
+python $MAPS nearby 40.7128 -74.0060 hospital --radius 2000
 
-# 支持直接指定地名作为中心点
-python scripts/maps_client.py nearby --near "广州南站" --category restaurant --limit 5
+# By address / city / zip / landmark — --near auto-geocodes
+python $MAPS nearby --near "Times Square, New York" --category cafe
+python $MAPS nearby --near "90210" --category pharmacy
+
+# Multiple categories merged into one query
+python $MAPS nearby --near "downtown austin" --category restaurant --category bar --limit 10
 ```
-- **常用分类代码**：`restaurant`（餐厅）、`hotel`（酒店）、`hospital`（医院）、`pharmacy`（药店）、`gas_station`（加油站）、`charging_station`（充电站）、`bank`（银行）、`parking`（停车场）。
 
-### 4. 两地距离与预估耗时测算
-计算起点到终点的实际道路距离与耗时（支持驾车、骑行、步行）：
+46 个类别：restaurant、cafe、bar、hospital、pharmacy、hotel、guest_house、
+camp_site、supermarket、atm、gas_station、parking、museum、park、school、
+university、bank、police、fire_station、library、airport、train_station、
+bus_stop、church、mosque、synagogue、dentist、doctor、cinema、theatre、gym、
+swimming_pool、post_office、convenience_store、bakery、bookshop、laundry、
+car_wash、car_rental、bicycle_rental、taxi、veterinary、zoo、playground、
+stadium、nightclub。
+
+每条结果包含：`name`、`address`、`lat`/`lon`、`distance_m`、
+`maps_url`（可点击的 Google Maps 链接）、`directions_url`（从搜索点出发的 Google Maps
+导航链接），以及可用时的扩展标签 ——
+`cuisine`、`hours`（opening_hours）、`phone`、`website`。
+
+### distance — 行程距离与时间
+
 ```bash
-# 测算驾车距离（--mode car）
-python scripts/maps_client.py distance "北京南站" "北京大兴国际机场" --mode car
-
-# 测算步行距离（--mode foot）
-python scripts/maps_client.py distance "西湖风景区" "断桥残雪" --mode foot
+python $MAPS distance "Paris" --to "Lyon"
+python $MAPS distance "New York" --to "Boston" --mode driving
+python $MAPS distance "Big Ben" --to "Tower Bridge" --mode walking
 ```
 
-### 5. 分段路线导航指引
-输出包含分段路口与转弯提示的导航指令清单：
+模式：driving（默认）、walking、cycling。返回道路距离、历时，
+以及用于对比的直线距离。
+
+### directions — 逐步导航
+
 ```bash
-python scripts/maps_client.py directions "上海虹桥站" "外滩" --mode car
+python $MAPS directions "Eiffel Tower" --to "Louvre Museum" --mode walking
+python $MAPS directions "JFK Airport" --to "Times Square" --mode driving
 ```
 
-### 6. 指定矩形区域内的多点检索
-在指定矩形地理范围内检索所有符合条件的设施：
+返回带编号的步骤，包含指令、距离、历时、道路名称，以及
+机动类型（turn、depart、arrive 等）。
+
+### timezone — 坐标对应的时区
+
 ```bash
-python scripts/maps_client.py bbox 22.50 113.90 22.60 114.00 --category cafe
+python $MAPS timezone 48.8584 2.2945
+python $MAPS timezone 35.6762 139.6503
 ```
 
-### 7. 时区信息查询
-查询目标地点当前所处的时区标识、UTC 偏移量以及当前本地时间：
+返回时区名称、UTC 偏移量与当前本地时间。
+
+### area — 某地点的边界框与面积
+
 ```bash
-python scripts/maps_client.py timezone "Tokyo"
+python $MAPS area "Manhattan, New York"
+python $MAPS area "London"
 ```
 
----
+返回边界框坐标、以 km 为单位的宽/高，以及近似面积。
+可作为 bbox 命令的输入。
 
-## 三、 使用纪律与公共服务规范
+### bbox — 在边界框内检索
 
-1. **遵守公共 API 请求速率约束**：
-   - OpenStreetMap 与 Nominatim 属于公共开源基础设施，要求客户端请求频率不得高于每秒 1 次；
-   - 客户端脚本内部已加入节流机制，在批量处理多个地点时应避免高频并发轰炸；
-2. **坐标顺序规范**：
-   - 命令行与日常表述中统一采用**“纬度，经度”**顺序，与国际通用规范保持一致；
-3. **输出单位说明**：
-   - 距离数值默认统一换算为公里或米，通行耗时统一表示为小时与分钟。
+```bash
+python $MAPS bbox 40.75 -74.00 40.77 -73.98 restaurant --limit 20
+```
 
----
+在地理矩形范围内查找 POI。先使用 `area` 获取
+命名地点的边界框坐标。
 
-## 四、 检查核对清单
+## 处理 Telegram 位置图钉
 
-- [ ] 输入经纬度时是否核对了“纬度在前、经度在后”的标准顺序？
-- [ ] 测算通行距离时是否明确指定了出行方式（驾车、骑行或步行）？
-- [ ] 检索周边设施时是否设置了合理的搜索半径，避免返回空结果？
+当用户发送位置图钉时，消息中包含 `latitude:` 与
+`longitude:` 字段。提取这些字段并直接传给 `nearby`：
+
+```bash
+# User sent a pin at 36.17, -115.14 and asked "find cafes nearby"
+python $MAPS nearby 36.17 -115.14 cafe --radius 1500
+```
+
+以编号列表呈现结果，包含名称、距离与
+`maps_url` 字段，以便用户在聊天中点击链接打开。对于“现在
+营业吗？”这类问题，检查 `hours` 字段；若缺失或不明确，用 `web_search` 核实，
+因为 OSM 的营业时间由社区维护，并不总是
+最新。
+
+## 工作流示例
+
+**“找斗兽场附近的意大利餐厅”：**
+1. `nearby --near "Colosseum Rome" --category restaurant --radius 500`
+   —— 一条命令，自动地理编码
+
+**“他们发送的这个位置图钉附近有什么？”：**
+1. 从 Telegram 消息中提取 lat/lon
+2. `nearby LAT LON cafe --radius 1500`
+
+**“从酒店到会议中心怎么走？”：**
+1. `directions "Hotel Name" --to "Conference Center" --mode walking`
+
+**“西雅图市中心有哪些餐厅？”：**
+1. `area "Downtown Seattle"` → 获取边界框
+2. `bbox S W N E restaurant --limit 30`
+
+## 常见陷阱
+
+- Nominatim 服务条款：最大 1 请求/秒（脚本自动处理）
+- `nearby` 需要 lat/lon 或 `--near "<address>"` —— 两者之一
+- OSRM 的路径覆盖在欧洲与北美表现最佳
+- Overpass API 在高峰时段可能较慢；脚本会自动
+  在镜像之间回退（overpass-api.de → overpass.kumi.systems）
+- `distance` 与 `directions` 使用 `--to` 标志指定目的地（非位置参数）
+- 若仅提供邮编在全球范围内结果有歧义，请补充国家/州信息
+
+## 验证
+
+```bash
+python ~/.hermes/skills/maps/scripts/maps_client.py search "Statue of Liberty"
+# Should return lat ~40.689, lon ~-74.044
+
+python ~/.hermes/skills/maps/scripts/maps_client.py nearby --near "Times Square" --category restaurant --limit 3
+# Should return a list of restaurants within ~500m of Times Square
+```

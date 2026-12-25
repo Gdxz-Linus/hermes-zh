@@ -1,139 +1,320 @@
 ---
 name: google-workspace
-description: "用于通过 gws 命令行或 API 自动化管理 Google 邮件、日历、云端硬盘与文档表格。"
-version: 1.3.0
-author: Hermes Agent
+description: "用于通过 gws 命令行或 Python 操作 Gmail、Calendar、Drive、Contacts、Sheets 与 Docs 时。"
+version: 1.2.0
+author: Nous Research
 license: MIT
 platforms: [linux, macos, windows]
 required_credential_files:
   - path: google_token.json
-    description: Google OAuth2 用户访问令牌（由初始化脚本生成）
+    description: Google OAuth2 令牌（由初始化脚本生成）
   - path: google_client_secret.json
     description: Google OAuth2 客户端凭据（从 Google Cloud 控制台下载）
 metadata:
   hermes:
-    tags: [google, gmail, 谷歌日历, 谷歌网盘, 电子表格, 文档协作, 办公自动化, oauth]
-    category: productivity
-    related_skills: [chinese-official-writing, document-to-action-items, weekly-review-planning]
+    tags: [Google, Gmail, Calendar, Drive, Sheets, Docs, Contacts, Email, OAuth]
+    homepage: https://github.com/NousResearch/hermes-agent
+    related_skills: [himalaya]
 ---
 
-# Google Workspace 办公套件自动化管理指南
+# Google Workspace
 
-## 概述
+通过 Hermes 托管的 OAuth 与一层轻量的 CLI 封装，访问 Gmail、Calendar、Drive、Contacts、Sheets 与 Docs。当已安装 `gws` 时，本技能使用它作为执行后端以获得更广的 Google Workspace 覆盖范围；否则回退到随附的 Python 客户端实现。
 
-指导在终端环境中使用 `gws` 命令行工具或底层 Python 脚本，自动化调度 Google Workspace 核心办公套件。涵盖 Gmail 邮件收发、Google Calendar 日程管理、Google Drive 云端硬盘文件流转、Google Sheets 数据表读写以及 Google Docs 文档维护。
+已登录 Nous Portal？托管的 Gmail、Google Calendar、Drive、Docs、Sheets、Slides 与 Tasks 连接器覆盖相同的范围，且无需搭建 Google Cloud 项目或 OAuth 客户端（`manage_connections`）。当你希望使用自己的 OAuth 客户端、需要 Contacts，或需要使用 `gws` CLI 时，使用本技能。
 
-**核心约束**：
+## 参考资料
+
+- `references/gmail-search-syntax.md` — Gmail 搜索运算符（is:unread、from:、newer_than: 等）
+- `references/daily-brief.md` — 每日/晨间简报流程：日程 + 冲突 + 会议准备 + 来自 Gmail 与 Calendar 的紧急邮件。当用户要求晨间简报、会议准备，或“我的日历上有什么、哪些邮件需要处理”时加载它。
+
+## 脚本
+
+- `scripts/setup.py` — OAuth2 初始化（运行一次以完成授权）
+- `scripts/google_api.py` — 兼容性封装 CLI。它在可用时优先使用 `gws` 执行操作，同时保留 Hermes 现有的 JSON 输出契约。
+
+## 首次设置
+
+该设置过程完全非交互——由你逐步驱动它，使其在 CLI、Telegram、Discord 或任何平台上都能工作。
+
+请使用 Hermes 环境的 Python 运行初始化脚本，而不是无关的系统 Python。`--install-deps` 会通过 PM 同步 Hermes 声明的 Google extra；同步之后，重启 Hermes 并重新运行 OAuth 命令。如果无法导入 Hermes，请先使用 `hermes setup`，而不要用 pip 安装包。
+
+先定义一个简写：
+
+```bash
+GSETUP="python ${HERMES_HOME:-$HOME/.hermes}/skills/productivity/google-workspace/scripts/setup.py"
 ```
-发送外部真实邮件或永久删除云端文件前，必须获得用户明确确认
+
+### 第 0 步：检查是否已完成设置
+
+```bash
+$GSETUP --check
 ```
-邮件投递属于向外部产生直接影响的操作，而永久删除文件（绕过回收站）属于不可逆变更。助手在执行这两类关键操作前，必须向用户陈述操作对象、目标地址或文件名称，经明确指示后方可执行。
 
-## 适用场景
+如果它输出 `AUTHENTICATED`，跳到「用法」——设置已经完成。
 
-- “帮我查看今天 Gmail 收件箱里有哪些重要未读邮件，并整理成工作简报”
-- “查询我下周二的日历日程，并在下午 3 点安排一次架构评审会议”
-- “将本地生成的报告上传到 Google Drive 共享文件夹中”
-- “向指定的 Google Sheets 表格末尾追加一行今天的测试数据”
+### 第 1 步：分流——询问用户需要什么
 
----
+在开始 OAuth 设置之前，向用户询问两个问题：
 
-## 一、 首次初始化与 OAuth2 凭据配置
+**问题 1：“你需要哪些 Google 服务？只需邮箱，还是也需要 Calendar/Drive/Sheets/Docs？”**
 
-在正式调用服务前，必须先核查凭据文件是否齐备：
+- **仅邮箱** → 他们完全不需要本技能。改用 `himalaya` 技能——它配合 Gmail 应用专用密码（Settings → Security → App Passwords）即可工作，2 分钟即可设置完成。无需 Google Cloud 项目。加载 himalaya 技能并遵循其设置说明。
 
-1. **检查既有凭据状态**：
-   - 检查 `$HERMES_HOME/` 目录下是否存在 `google_token.json`；如果存在，运行测试指令验证凭据是否有效：
-     ```bash
-     python scripts/google_api.py gmail list --max 1
-     ```
-   - 若能正常返回 JSON 数据，说明授权已生效，可直接开始使用。
-2. **凭据缺失时的配置引导**：
-   - 若不存在该文件，则需引导用户从 Google Cloud 控制台下载客户端凭据并重命名存放在 `$HERMES_HOME/google_client_secret.json`；
-   - 运行初始化授权脚本：
-     ```bash
-     python scripts/setup.py
-     ```
-   - 脚本会打印授权 URL，用户在浏览器中打开并同意权限后，复制授权码粘贴回终端完成令牌换取。
+- **邮箱 + Calendar** → 继续使用本技能，但在授权时使用 `--services email,calendar`，这样同意屏幕只请求他们实际需要的范围。
 
----
+- **仅 Calendar/Drive/Sheets/Docs** → 继续使用本技能，并使用更窄的 `--services` 集合，例如 `calendar,drive,sheets,docs`。
 
-## 二、 核心组件使用范式
+- **完整 Workspace 访问权** → 继续使用本技能，并使用默认的 `all` 服务集合。
 
-### 1. Gmail 邮件处理
-- **检索邮件**：使用标准的 Gmail 检索语法（如 `is:unread`、`from:someone`）：
-  ```bash
-  python scripts/google_api.py gmail list --query "is:unread label:INBOX" --max 10
-  ```
-- **读取邮件全文**：传入邮件 ID 获取完整正文文本：
-  ```bash
-  python scripts/google_api.py gmail get --id <邮件ID>
-  ```
-- **拟定与发送邮件**：
-  ```bash
-  python scripts/google_api.py gmail send --to "user@example.com" --subject "工作进展汇报" --body "正文内容..."
-  ```
-- **回复邮件**（自动维持会话引用链）：
-  ```bash
-  python scripts/google_api.py gmail reply --id <原邮件ID> --body "已收到，正在处理中。"
-  ```
+**问题 2：“你的 Google 账号是否使用高级保护（登录需要硬件安全密钥）？如果不确定，那大概没有使用——这是你必须显式加入的功能。”**
 
-### 2. Google Calendar 日程管理
-- **查看日程事件**（默认查询未来 7 天内）：
-  ```bash
-  python scripts/google_api.py calendar list --days 7
-  ```
-- **创建日程事件**（时间需符合带时区的 ISO 8601 标准）：
-  ```bash
-  python scripts/google_api.py calendar create     --summary "项目阶段评审会"     --start "2026-10-25T14:00:00+08:00"     --end "2026-10-25T15:30:00+08:00"     --description "评审 smartdns-edge 核心功能验证结果"
-  ```
-- **删除日程事件**：
-  ```bash
-  python scripts/google_api.py calendar delete --id <事件ID>
-  ```
+- **否 / 不确定** → 正常设置。继续下方步骤。
+- **是** → 必须由他们的 Workspace 管理员把该 OAuth 客户端 ID 加入组织的允许应用列表，第 4 步才能生效。请提前告知他们。
 
-### 3. Google Drive 云端硬盘管理
-- **文件检索**：支持按名称或包含关系查找：
-  ```bash
-  python scripts/google_api.py drive search --name "架构图"
-  ```
-- **文件上传与下载**：
-  ```bash
-  # 上传本地文件（自动推断 MIME 类型）
-  python scripts/google_api.py drive upload --path "<工作目录>/架构图.svg" --name "最新架构图.svg"
+### 第 2 步：创建 OAuth 凭据（一次性，约 5 分钟）
 
-  # 下载文件至本地
-  python scripts/google_api.py drive download --id <文件ID> --path "<工作目录>/下载文件.pdf"
-  ```
-- **安全删除规约**：
-  - 默认执行**移入回收站**操作（可恢复）：
-    ```bash
-    python scripts/google_api.py drive delete --id <文件ID>
-    ```
-  - 仅在用户明确要求彻底清除且经确认后，才追加 `--permanent` 参数执行不可逆删除。
+告知用户：
 
-### 4. Google Sheets 表格数据维护
-- **读取表格内容**：
-  ```bash
-  python scripts/google_api.py sheets read --id <表格ID> --range "Sheet1!A1:D10"
-  ```
-- **追加数据行**（格式为 JSON 数组）：
-  ```bash
-  python scripts/google_api.py sheets append --id <表格ID> --range "Sheet1!A1"     --values '[["2026-10-21", "测试通过", "0 缺陷", "通过"]]'
-  ```
+> 你需要一个 Google Cloud OAuth 客户端。这是一次性设置：
+>
+> 1. 创建或选择一个项目：
+>    https://console.cloud.google.com/projectselector2/home/dashboard
+> 2. 在 API Library 中启用所需的 API：
+>    https://console.cloud.google.com/apis/library
+>    启用：Gmail API、Google Calendar API、Google Drive API、
+>    Google Sheets API、Google Docs API、People API
+> 3. 在此创建 OAuth 客户端：
+>    https://console.cloud.google.com/apis/credentials
+>    Credentials → Create Credentials → OAuth 2.0 Client ID
+> 4. 应用类型：“Desktop app” → Create
+> 5. 如果该应用仍处于 Testing 状态，在此把用户的 Google 账号添加为测试用户：
+>    https://console.cloud.google.com/auth/audience
+>    Audience → Test users → Add users
+> 6. 下载该 JSON 文件并告诉我文件路径
+>
+> Hermes CLI 重要提示：如果文件路径以 `/` 开头，不要在 CLI 中仅把裸路径作为独立消息发送，因为它可能被误认为斜杠命令。请改为放在一句话中发送，例如：
+> `The JSON file path is: ~/Downloads/client_secret_....json`
 
----
+一旦他们提供了路径：
 
-## 三、 输出规范与错误处理
+```bash
+$GSETUP --client-secret /path/to/client_secret.json
+```
 
-1. **结构化输出标准**：所有脚本默认输出结构化 JSON，便于通过命令行解析工具直接提取字段；
-2. **权限不足报错（403 Forbidden）**：若提示权限范围不足，通常是因为最初授权时仅选择了部分权限，需要重新运行 `setup.py` 并勾选全部所需的读写权限；
-3. **令牌过期自动刷新**：脚本内部已封装自动刷新机制，在有效访问令牌过期时会自动使用刷新令牌静默更新，无需用户重复登录。
+如果他们粘贴的是原始的 client ID / client secret 值而不是文件路径，请自己为他们写一个合法的 Desktop OAuth JSON 文件，保存在明确的位置（例如 `~/Downloads/hermes-google-client-secret.json`），然后针对该文件运行 `--client-secret`。
 
----
+### 第 3 步：获取授权 URL
 
-## 四、 检查核对清单
+使用第 1 步选定的服务集合。示例：
 
-- [ ] 是否已核验本地凭据文件的有效性，且授权未过期？
-- [ ] 涉及向外发送正式邮件前，是否向用户出示了收件人与正文并得到确认？
-- [ ] 文件删除操作是否默认走可还原的回收站路径，未擅自永久删除？
+```bash
+$GSETUP --auth-url --services email,calendar --format json
+$GSETUP --auth-url --services calendar,drive,sheets,docs --format json
+$GSETUP --auth-url --services all --format json
+```
+
+这会返回包含 `auth_url` 字段的 JSON，同时把该确切 URL 保存到 `~/.hermes/google_oauth_last_url.txt`。
+
+本步骤的智能体规则：
+- 提取 `auth_url` 字段，并把该确切 URL 作为单行发送给用户。
+- 告知用户浏览器在批准后很可能在 `http://localhost:1` 上失败，这是预期行为。
+- 告知他们复制浏览器地址栏中重定向后的完整 URL。
+- 如果用户遇到 `Error 403: access_denied`，直接把他们送到 `https://console.cloud.google.com/auth/audience`，把自己添加为测试用户。
+
+### 第 4 步：交换授权码
+
+用户会粘贴回类似 `http://localhost:1/?code=4/0A...&scope=...` 的 URL，或者只粘贴授权码字符串。两者都可以。`--auth-url` 步骤会在本地保存一个临时的待处理 OAuth 会话，以便 `--auth-code` 稍后完成 PKCE 交换，即使在无头系统上也能完成：
+
+```bash
+$GSETUP --auth-code "THE_URL_OR_CODE_THE_USER_PASTED" --format json
+```
+
+如果 `--auth-code` 因授权码过期、已被使用或来自较旧的浏览器标签页而失败，它现在会返回一个新的 `fresh_auth_url`。在这种情况下，立即把新 URL 发送给用户，并让他们只用最新的浏览器重定向重试。
+
+### 第 5 步：验证
+
+```bash
+$GSETUP --check
+```
+
+应输出 `AUTHENTICATED`。设置完成——此后令牌会自动刷新。
+
+### 说明
+
+- 令牌存储在 `~/.hermes/google_token.json`，并自动刷新。
+- 待处理的 OAuth 会话状态/验证器临时存储在 `~/.hermes/google_oauth_pending.json`，直到交换完成。
+- 如果已安装 `gws`，`google_api.py` 会让它指向同一个 `~/.hermes/google_token.json` 凭据文件。用户无需运行单独的 `gws auth login` 流程。
+- 撤销：`$GSETUP --revoke`
+
+## 用法
+
+所有命令都通过 API 脚本执行。设置 `GAPI` 作为简写：
+
+```bash
+GAPI="python ${HERMES_HOME:-$HOME/.hermes}/skills/productivity/google-workspace/scripts/google_api.py"
+```
+
+### Gmail
+
+```bash
+# Search (returns JSON array with id, from, subject, date, snippet)
+$GAPI gmail search "is:unread" --max 10
+$GAPI gmail search "from:boss@company.com newer_than:1d"
+$GAPI gmail search "has:attachment filename:pdf newer_than:7d"
+
+# Read full message (returns JSON with body text)
+$GAPI gmail get MESSAGE_ID
+
+# Send
+$GAPI gmail send --to user@example.com --subject "Hello" --body "Message text"
+$GAPI gmail send --to user@example.com --subject "Report" --body "<h1>Q4</h1><p>Details...</p>" --html
+$GAPI gmail send --to user@example.com --subject "Hello" --from '"Research Agent" <user@example.com>' --body "Message text"
+
+# Reply (automatically threads and sets In-Reply-To)
+$GAPI gmail reply MESSAGE_ID --body "Thanks, that works for me."
+$GAPI gmail reply MESSAGE_ID --from '"Support Bot" <user@example.com>' --body "Thanks"
+
+# Labels
+$GAPI gmail labels
+$GAPI gmail modify MESSAGE_ID --add-labels LABEL_ID
+$GAPI gmail modify MESSAGE_ID --remove-labels UNREAD
+```
+
+### Calendar
+
+```bash
+# List events (defaults to next 7 days)
+$GAPI calendar list
+$GAPI calendar list --start 2026-03-01T00:00:00Z --end 2026-03-07T23:59:59Z
+
+# Create event (ISO 8601 with timezone required)
+$GAPI calendar create --summary "Team Standup" --start 2026-03-01T10:00:00-06:00 --end 2026-03-01T10:30:00-06:00
+$GAPI calendar create --summary "Lunch" --start 2026-03-01T12:00:00Z --end 2026-03-01T13:00:00Z --location "Cafe"
+$GAPI calendar create --summary "Review" --start 2026-03-01T14:00:00Z --end 2026-03-01T15:00:00Z --attendees "alice@co.com,bob@co.com"
+
+# Delete event
+$GAPI calendar delete EVENT_ID
+```
+
+### Drive
+
+```bash
+# Search existing files
+$GAPI drive search "quarterly report" --max 10
+$GAPI drive search "mimeType='application/pdf'" --raw-query --max 5
+
+# Get metadata for a single file
+$GAPI drive get FILE_ID
+
+# Upload a local file (auto-detects MIME type)
+$GAPI drive upload /path/to/report.pdf
+$GAPI drive upload /path/to/image.png --name "Logo.png" --parent FOLDER_ID
+
+# Download (binary files download as-is; Google-native files export to a
+# sensible default — Docs→pdf, Sheets→csv, Slides→pdf, Drawings→png)
+$GAPI drive download FILE_ID
+$GAPI drive download DOC_ID --output ~/doc.pdf
+$GAPI drive download DOC_ID --export-mime text/plain --output ~/doc.txt
+
+# Create a folder
+$GAPI drive create-folder "Reports"
+$GAPI drive create-folder "Q4" --parent FOLDER_ID
+
+# Share
+$GAPI drive share FILE_ID --email alice@example.com --role reader
+$GAPI drive share FILE_ID --email alice@example.com --role writer --notify
+$GAPI drive share FILE_ID --type anyone --role reader        # anyone with link
+$GAPI drive share FILE_ID --type domain --domain example.com --role reader
+
+# Delete — defaults to trash (reversible). Use --permanent to skip the trash.
+$GAPI drive delete FILE_ID
+$GAPI drive delete FILE_ID --permanent
+```
+
+### Contacts
+
+```bash
+$GAPI contacts list --max 20
+```
+
+### Sheets
+
+```bash
+# Create a new spreadsheet
+$GAPI sheets create --title "Q4 Budget"
+$GAPI sheets create --title "Inventory" --sheet-name "Stock"
+
+# Read
+$GAPI sheets get SHEET_ID "Sheet1!A1:D10"
+
+# Write
+$GAPI sheets update SHEET_ID "Sheet1!A1:B2" --values '[["Name","Score"],["Alice","95"]]'
+
+# Append rows
+$GAPI sheets append SHEET_ID "Sheet1!A:C" --values '[["new","row","data"]]'
+```
+
+### Docs
+
+```bash
+# Read (a tabbed Doc returns a "tabs" array; single-tab and legacy Docs also return "body")
+$GAPI docs get DOC_ID
+$GAPI docs get DOC_ID --tab TAB_ID     # read one tab of a tabbed Doc
+
+# Create a new Doc (optionally seeded with body text)
+$GAPI docs create --title "Meeting Notes"
+$GAPI docs create --title "Draft" --body "First paragraph..."
+
+# Append text to the end of an existing Doc
+$GAPI docs append DOC_ID --text "Additional content to append"
+$GAPI docs append DOC_ID --tab TAB_ID --text "..."   # --tab required when the Doc has multiple tabs
+```
+
+## 输出格式
+
+所有命令都返回 JSON。用 `jq` 解析或直接读取。关键字段：
+
+- **Gmail search**: `[{id, threadId, from, to, subject, date, snippet, labels}]`
+- **Gmail get**: `{id, threadId, from, to, subject, date, labels, body}`
+- **Gmail send/reply**: `{status: "sent", id, threadId}`
+- **Calendar list**: `[{id, summary, start, end, location, description, htmlLink}]`
+- **Calendar create**: `{status: "created", id, summary, htmlLink}`
+- **Drive search**: `[{id, name, mimeType, modifiedTime, webViewLink}]`
+- **Drive get**: `{id, name, mimeType, modifiedTime, size, webViewLink, parents, owners}`
+- **Drive upload**: `{status: "uploaded", id, name, mimeType, webViewLink}`
+- **Drive download**: `{status: "downloaded", id, name, path, mimeType}`
+- **Drive create-folder**: `{status: "created", id, name, webViewLink}`
+- **Drive share**: `{status: "shared", permissionId, fileId, role, type}`
+- **Drive delete**: `{status: "trashed" | "deleted", fileId, permanent}`
+- **Contacts list**: `[{name, emails: [...], phones: [...]}]`
+- **Sheets get**: `[[cell, cell, ...], ...]`
+- **Sheets create**: `{status: "created", spreadsheetId, title, spreadsheetUrl}`
+- **Docs create**: `{status: "created", documentId, title, url}`
+- **Docs append**: `{status: "appended", documentId, inserted_at, characters}`
+
+## 规则
+
+1. **未先与用户确认，绝不发送邮件、创建或删除日历事件、删除 Drive 文件、共享文件，或修改 Docs/Sheets。** 展示将要做什么（收件人、文件 ID、内容、共享角色）并请求批准。对于 `drive delete`，优先使用默认的回收站（可逆）而非 `--permanent`。
+2. **首次使用前检查授权** — 运行 `setup.py --check`。如果失败，引导用户完成设置。
+3. **复杂查询使用 Gmail 搜索语法参考** — 通过 `skill_view("google-workspace", file_path="references/gmail-search-syntax.md")` 加载它。
+4. **日历时间必须包含时区** — 始终使用带偏移量的 ISO 8601（例如 `2026-03-01T10:00:00-06:00`）或 UTC（`Z`）。
+5. **遵守速率限制** — 避免快速连续的 API 调用。尽可能批量读取。
+
+## 故障排查
+
+| 问题 | 修复方法 |
+|---------|-----|
+| `NOT_AUTHENTICATED` | 运行上方设置的第 2-5 步 |
+| `REFRESH_FAILED` | 令牌已被撤销或过期——重做第 3-5 步 |
+| `HttpError 403: Insufficient Permission` | 缺少 API 范围——执行 `$GSETUP --revoke` 后重做第 3-5 步 |
+| `AUTHENTICATED (partial)` 或 “Token missing scopes” | 新的写入能力（Drive 写入/删除、Docs 创建/编辑）需要重新授权。执行 `$GSETUP --revoke` 后重做第 3-5 步以授予升级后的范围。 |
+| `HttpError 403: Access Not Configured` | API 未启用——用户需要在 Google Cloud 控制台中启用它 |
+| `ModuleNotFoundError` | 运行 `$GSETUP --install-deps` |
+| 高级保护阻止授权 | Workspace 管理员必须把该 OAuth 客户端 ID 加入允许列表 |
+
+## 撤销访问
+
+```bash
+$GSETUP --revoke
+```

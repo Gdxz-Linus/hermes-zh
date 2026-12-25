@@ -1,189 +1,91 @@
-# 桌面应用插件（Desktop App Plugins）——UI 面板、命令与部件
+# 桌面应用插件——界面面板、命令、控件（Desktop App Plugins）
 
-为 Hermes 桌面应用编写插件：状态栏项、布局面板、命令面板命令、快捷键绑定、路由和主题。
-插件是一个纯 JavaScript 的 ESM 文件，由应用在运行时加载——无需构建步骤，也不修改仓库。
-插件还可以与自己的 Python 后端命名空间通信
-（`ctx.rest`/`ctx.socket` → `/api/plugins/<id>`）；通用 Python 插件系统
-（`~/.hermes/plugins/`）另见单独文档。
+为 Hermes 桌面应用编写插件：状态栏项、布局面板、命令面板命令、快捷键绑定、路由与主题。插件是一个纯 JavaScript 的 ESM 单文件，由应用在运行时加载——无需构建步骤，无需改动仓库。插件还可与自己的 Python 后端命名空间通信（`ctx.rest`/`ctx.socket` → `/api/plugins/<id>`）；通用 Python 插件系统（`~/.hermes/plugins/`）另有文档说明。
 
-磁盘上有**两个**入口，契约相同且都支持热重载：
+磁盘上有两个入口，契约相同且均支持热重载：
 
-- `$HERMES_HOME/desktop-plugins/<id>/plugin.js`——独立的桌面插件。
-  默认启用加载。
-- `$HERMES_HOME/plugins/<id>/desktop/plugin.js`——统一智能体插件包的**桌面部分**：
-  同一个文件夹中带有 Python 插件（`plugin.yaml`）及其 `dashboard/plugin_api.py`
-  后端，桌面 UI 则随它们放在旁边，因此一个功能作为一个文件夹安装/卸载。
-  Electron 外壳会把这一部分复制到 `desktop-plugins/<id>/`（带
-  `.hermes-package.json` 标记）——这是渲染器唯一加载的根目录——因此该面板属于
-  应用级，不会随所选配置档切换而消失。这一部分需要**主动启用（OPT-IN）**：
-  它会出现在“能力 → 插件”清单中，但在用户切换开启之前保持关闭（与 Python
-  部分的 `plugins.enabled` 门控一致）。安装后要告诉用户将其打开——在检查该
-  开关之前，不要调试“插件没有出现”的报告。
+- `$HERMES_HOME/desktop-plugins/<id>/plugin.js` —— 独立桌面插件。默认以启用状态加载。
+- `$HERMES_HOME/plugins/<id>/desktop/plugin.js` —— 统一智能体插件包的桌面部分：承载 Python 插件（`plugin.yaml`）的同一文件夹及其 `dashboard/plugin_api.py` 后端，把桌面 UI 与它们并列放置，因此一个功能作为单个文件夹安装或卸载。Electron 外壳会把该部分复制到 `desktop-plugins/<id>/`（附带 `.hermes-package.json` 标记）——这是渲染进程唯一加载的根目录——因此该面板属于应用级，不随所选 profile 变化而出现或消失。该部分为可选启用（OPT-IN）：它会在 Capabilities → Plugins 中列出，但在用户切换开启之前保持关闭（与 Python 部分的 `plugins.enabled` 门控一致）。安装后请告知用户将其打开——在检查该开关之前，不要去排查“插件不出现”的报告。
 
-完整的人类可读参考（每个导出、区域载荷、后端、安全）：
-`website/docs/developer-guide/desktop-plugin-sdk.md`。
+完整人工参考（每个导出、区域负载、后端、安全）：`apps/docs/content/en/developer-guide/desktop-plugin-sdk.md`。
 
-## 使用场景（When to Use）
+## 何时使用
 
-- 用户要求新增桌面 UI 元素（面板、状态栏部件、仪表盘、命令），但不修改应用本身。
-- 你希望把计算出的数据（通过 gateway RPC）展示在应用内。
+- 用户需要新的桌面 UI 元素（面板、状态栏控件、仪表盘、命令），而不修改应用本身。
+- 你希望把（通过 gateway RPC）计算出的数据呈现在应用内。
 
-## 前提条件（Prerequisites）
+## 前置条件
 
-- Hermes 桌面应用（由它加载插件；仅有 CLI/gateway 不行）。
-- 对 `$HERMES_HOME/desktop-plugins/` 的写权限（通常是
-  `~/.hermes/desktop-plugins/`）。
+- Hermes 桌面应用（它负责加载插件；仅 CLI/gateway 不行）。
+- 对 `$HERMES_HOME/desktop-plugins/` 的写权限（通常为 `~/.hermes/desktop-plugins/`）。
 
-## 运行方法（How to Run）
+## 如何运行
 
-1. 从本技能目录中的 `templates/plugin.js` 创建
-   `$HERMES_HOME/desktop-plugins/<name>/plugin.js`——默认路径是
-   `~/.hermes/...`，在命名配置档下则是 `~/.hermes/profiles/<profile>/...`。
-   保持 `<name>` 与插件 `id` 相同。
-2. 桌面应用会监视该目录：文件写入后几秒内插件就会加载，之后每次保存都会
-   原地热重载。无需重新加载步骤。（如果它仍未出现，回退方案：⌘K →
-   **Reload desktop plugins**。）
-3. 如果加载失败，应用会显示一个指明错误的 toast——修复文件并再次保存。
+1. 从 `templates/plugin.js`（位于本技能目录）创建 `$HERMES_HOME/desktop-plugins/<name>/plugin.js`——默认即 `~/.hermes/...`，或在具名 profile 下为 `~/.hermes/profiles/<profile>/...`。保持 `<name>` 等于插件 `id`。
+2. 桌面应用监视该目录：文件落盘后数秒内插件即加载，此后每次保存都会原地热重载。无需重载步骤。（若未出现，回退方式：⌘K → **Reload desktop plugins**。）
+3. 若加载失败，应用会弹出指明错误名称的提示——修正该文件并再次保存。
 
-## 快速参考（Quick Reference）
+## 快速参考
 
-唯一的导入面是 `@hermes/plugin-sdk`（外加 `react` /
-`react/jsx-runtime`，它们解析到应用自带的 React——UI 要用 `jsx()` 调用编写，
-而不是 JSX 语法；该文件不会被编译）。
+唯一的导入面是 `@hermes/plugin-sdk`（外加 `react` / `react/jsx-runtime`，它们解析到应用自身的 React——用 `jsx()` 调用书写 UI，而非 JSX 语法；该文件不经编译）。
 
-- `host.state.*`——只读响应式原子（reactive atoms）：`activeSessionId`、`busy`、
-  `awaitingResponse`、`busyBySession`、`cwd`、`gateway`（套接字状态，不是
-  轮次忙碌）、`model`、`profile`、`viewport`，以及能感知分块（tile）的焦点
-  会话原子：`focusedSessionId`（运行时 id——`session.*` RPC 的键）、
-  `focusedStoredSessionId`（持久 id——用于导航 / 列表匹配）、
-  `focusedSessionProfile`（焦点聊天的所属配置档——按机器人/配置档读取时
-  优先用它而不是 `profile`；`profile` 是网关套接字的归属，不会随标签页焦点
-  移动），以及 `focusedUsage`（焦点会话的实时 `UsageStats` 流，无需 RPC）。
-  `busy` 在发送后焦点聊天正在工作时为真（思考中与流式输出）。
-  `awaitingResponse` 在第一个助手载荷到达前为真。`busyBySession` 把运行时
-  会话 id 映射为 → 轮次进行中，用于监视所有会话的名单。凡是应随用户在分块间
-  移动的读数，优先使用焦点原子。在处理函数中用 `.get()` 读取，
-  在组件中用 `useValue(atom)`。
-- `host.request(method, params)`——网关 JSON-RPC（会话、配置、技能、cron——
-  应用使用的一切）。
-- `host.onEvent(type, fn)`——实时网关事件（`'*'` 表示全部）。返回一个
-  清理函数。
-- `host.notify({ kind, message })`, `host.navigate(path)`, `host.logs(...)`,
-  `host.status()`, `haptic('tap')`。
-- `ctx.register({ id, area, order?, render?, data? })`——贡献 UI。
-  关键区域：`'statusBar.right'`/`'statusBar.left'`（信息块）、
-  `'panes'`（布局区域——设置 `title` 与
-  `data: { placement, dock?, width?, height? }`；面板会自动加入匹配的区域）、
-  `PALETTE_AREA`（⌘K 命令）、`KEYBINDS_AREA`（可重新绑定的操作）、
-  `THEMES_AREA`（`data` 是完整的 `DesktopTheme`）。
-- THEMES：注册一个主题只会把它列入选择器。可在组件中用
-  `useTheme().setTheme(name)` 选择它，或在没有组件上下文的回调（网关事件、
-  套接字处理函数）中用 `requestTheme(name)`。对于无法解析的名称，
-  `requestTheme` 会返回 `false` 并保持外观不变，因此应把它用作可用性检查，
-  而不是强迫用户回到默认皮肤。
-- 面板放置：`placement: 'left'|'right'|'bottom'|'main'` 是语义角色——
-  面板会与该角色的现有面板堆叠（以标签页形式）。若要改为落在特定的**边缘
-  （EDGE）**，请添加 `dock: { pane, pos }`——这与把面板拖到某个面板的放置
-  芯片上效果相同。`pane` 是任意面板 id（`workspace` 是主线程；另外还有
-  `sessions`、`terminal`、`files`、`review`、`logs`），`pos` 为
-  `'top'|'bottom'|'left'|'right'|'center'`。例如“对话下方” =
-  `dock: { pane: 'workspace', pos: 'bottom' }`——声明一个 `height`
-  （例如 `'200px'`），以免它占据半个区域。
-- 完整页面（FULL PAGES）：注册 `area: ROUTES_AREA` 并设置
-  `data: { path: '/my-page' }` 和 `render`——该页面会像任何内置视图一样
-  挂载到工作区（主）面板。再添加一个侧边栏导航行使其可到达：
-  `ctx.register({ id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: '/my-page', label: 'My Page', codicon: 'project' } })`
-  （渲染在 Artifacts 下方，路由命中时点亮）——和/或添加一个调用
-  `host.navigate('/my-page')` 的 `PALETTE_AREA` 命令。
-- 转录指令（TRANSCRIPT directives）：注册 `area: TRANSCRIPT_DIRECTIVE_AREA`
-  并设置 `data: { name: 'task', render: ({ attrs, streaming }) => jsx(...) }`，
-  助手只要在单独一行发出 `::task{id="BB-12"}`，就能在聊天消息中内联渲染
-  你的组件。属性是不可信的 `key="value"` 字符串——必须校验。未被认领 /
-  格式错误的指令会回退为纯文本；核心自带的 `::preview{file="…"}` 就是参考。
-  注册后要**告诉模型**它存在（通过捆绑技能或用户指令）——模型不会自行发现
-  该名称。
-- `ctx.storage.get/set/remove`——持久化，命名空间限定在你的插件内。
-- `ctx.os`——经审核的操作系统入口，归因到你的插件：
-  `ctx.os.notify({ title, body?, silent?, icon?, activate?, onActivate?, actions? })`
-  发送原生操作系统通知。仅在用户离开 Hermes 时触发（应用内 toast 请用
-  `host.notify`）；受“设置 ▸ 通知 ▸ ‘插件通知’”控制，并按插件限流——
-  请把它留给真正值得注意的事件。`activate` 接受插件深链接
-  （`hermes://index-network/intent/1`）、哈希路径
-  （`/index-network/intent/1`）或 `{ path, params }`——与操作系统深链接使用
-  同一解析器。操作按钮可以设置自己的 `activate` 或 `onAction`
-  回调（仅在渲染器内；只有操作 id 会通过 IPC）。
-  当能力不可用时，`ctx.os.openExternal(url)`、`ctx.os.revealPath(path)` 和
-  `ctx.os.writeClipboard(text)` 会解析为 `false`（绝不抛出异常）。
-- `ctx.i18n.register({ en, ja, ... })`——发布**自己的**语言包，作用域限定在
-  你的插件内（绝不要编辑核心 `en.ts`）。值是字面字符串或插值函数；嵌套树
-  通过点路径访问。在组件中用 `usePluginI18n(id)` 响应式读取，它返回
-  `t('key', ...args)`（切换语言时会重新渲染），也可在处理函数 / 存储中通过
-  `ctx.i18n.t` 读取。解析顺序遵循应用当前语言，然后是你的 `en`，最后是
-  原始键名。
-- 数据：`useQuery`/`useMutation`/`useQueryClient`/`queryClient`（应用唯一的
-  React Query 客户端——缓存、去重、`refetchInterval`、像核心一样失效；
-  绝不要手写轮询循环），另有用于插件本地状态的 `atom`/`computed`。
-- 后端：如果插件带有 Python `plugin_api.py`（位于
-  `~/.hermes/plugins/<id>/dashboard/`，清单中 `"api": "plugin_api.py"`），
-  可用 `ctx.rest('/path', { method?, body?, timeoutMs? })` 访问它，并用其实时
-  对应物 `ctx.socket('/events', onMessage)`——两者在构造上都限定在
-  `/api/plugins/<id>` 之下（拒绝路径穿越）。在 **OAuth 远程模式下
-  `ctx.socket` 是空操作**，因此始终保留轮询回退。只有插件位于 `config.yaml`
-  的 `plugins.enabled` 中时，才会导入 Python 后端（这与应用内启用开关是
-  分开的）。若要获取网关范围的数据，请改用 `host.request` /
-  `host.onEvent`。
-- `Contribute`（挂载作用域）：在组件内渲染
-  `jsx(Contribute, { area, id, children })`，以便页面卸载时页面拥有的界面
-  元素（例如 `TITLEBAR_AREAS.center` 中的标题栏控件）随之离开——
-  `ctx.register` 用于永久贡献。
-- 默认导出上的 `defaultEnabled: false` 会发布一个需主动启用的插件：它会
-  出现在“设置 → 插件”清单中，在用户打开之前保持关闭。
-- 用户在“设置 → 插件”中管理插件（实时启用 / 禁用、显示文件夹）。已禁用的
-  插件在多次重启后仍保持禁用——不要对抗它；是用户把你关掉了。
-- UI：应用的设计语言可直接导入——`Button`、`Input`、`Textarea`、`Select*`、
-  `Switch`、`Checkbox`、`SegmentedControl`、`Tabs*`、`Dialog*`、
-  `ConfirmDialog`、`DropdownMenu*`、`ContextMenu*`、`Popover*`、
-  `Tip`/`Tooltip*`、`Badge`、`Kbd`/`KbdGroup`、`SearchField`、`ScrollArea`、
-  `Separator`、`Skeleton`、`GlyphSpinner`、`EmptyState`、`ErrorState`、
-  `CopyButton`、`StatusDot`、`LogView`、`Codicon`、`DecodeText`，以及 `cn`
-  和 `icons.*`。优先使用这些组件，而不是手工编写的元素，这样插件看起来
-  才像原生界面；使用主题变量设置样式，绝不要硬编码颜色。
+- `host.state.*` —— 只读的响应式原子：`activeSessionId`、`busy`、`awaitingResponse`、`busyBySession`、`cwd`、`gateway`（socket 状态，不是回合忙碌状态）、`model`、`profile`、`viewport`，另有能感知 tile 的聚焦会话原子：`focusedSessionId`（运行时 id——用于 `session.*` RPC 的键）、`focusedStoredSessionId`（持久 id——用于导航 / 列表匹配）、`focusedSessionProfile`（聚焦对话的所属 profile——与 `profile` 是同一个值，后者指明插件所服务的智能体并跟随焦点；`gatewayProfile` 则是 gateway socket 的宿主，不跟随焦点），以及 `focusedUsage`（聚焦会话的实时流式 `UsageStats`，无需 RPC）。在发送后聚焦对话工作期间（思考与流式输出），`busy` 为 true。`awaitingResponse` 在首个助手负载到达前为 true。`busyBySession` 将运行时会话 id 映射到回合进行中状态，供监视每个会话的名单列表使用。对于应在各 tile 之间跟随用户的任何读数，优先使用聚焦原子。在处理器中用 `.get()` 读取，在组件中用 `useValue(atom)` 读取。
+- `host.request(method, params)` —— gateway JSON-RPC（会话、配置、技能、cron——应用所用的一切）。
+- `host.onEvent(type, fn)` —— 实时 gateway 事件（`'*'` 表示全部）。返回一个释放函数。
+- `host.notify({ kind, message })`、`host.navigate(path)`、`host.logs(...)`、`host.status()`、`haptic('tap')`。
+- `ctx.register({ id, area, order?, render?, data? })` —— 贡献 UI。关键区域：`'statusBar.right'`/`'statusBar.left'`（状态芯片）、`'panes'`（布局区——设置 `title` 与 `data: { placement, dock?, width?, height? }`；面板会自动加入匹配的区域）、`PALETTE_AREA`（⌘K 命令）、`KEYBINDS_AREA`（可重新绑定的动作）、`THEMES_AREA`（`data` 为完整的 `DesktopTheme`）。
+- 主题：注册一个主题只会将其列入选择器。在组件中用 `useTheme().setTheme(name)` 选择它，或在没有组件的回调中（gateway 事件、socket 处理器）用 `requestTheme(name)` 选择它。`requestTheme` 对无法解析的名称返回 `false` 且不改变外观，因此要用它作为可用性检查，而不是把用户强行拉回默认皮肤。
+- 面板放置：`placement: 'left'|'right'|'bottom'|'main'` 是语义角色——面板与同角色的现有面板堆叠（分页）。若要落到某个特定边缘，则添加 `dock: { pane, pos }`——这与把面板拖到某面板的放置芯片上是同一手势。`pane` 为任意面板 id（`workspace` 是主线程；另有 `sessions`、`terminal`、`files`、`review`、`logs`），`pos` 为 `'top'|'bottom'|'left'|'right'|'center'`。例如“在对话下方”即 `dock: { pane: 'workspace', pos: 'bottom' }`——请声明 `height`（如 `'200px'`），以免它占去半个区域。
+- 完整页面：注册 `area: ROUTES_AREA` 并附带 `data: { path: '/my-page' }` 与 `render`——该页面像任何内建视图一样挂载在工作区（主）面板中。用侧边栏导航行使之可到达：`ctx.register({ id: 'nav', area: SIDEBAR_NAV_AREA, data: { path: '/my-page', label: 'My Page', codicon: 'project' } })`（渲染在 Artifacts 下方，在该路由时点亮）——和/或注册一个 `PALETTE_AREA` 命令调用 `host.navigate('/my-page')`。
+- 转录指令：注册 `area: TRANSCRIPT_DIRECTIVE_AREA`，带 `data: { name: 'task', render: ({ attrs, streaming }) => jsx(...) }`，助手只需在独立一行发出 `::task{id="BB-12"}`，即可在聊天消息中内联渲染你的组件。属性是不可信的 `key="value"` 字符串——请校验它们。未被认领或格式错误的指令回退为纯文本；核心自带的 `::preview{file="…"}` 是参考范例。注册之后，要告知模型它存在（通过随附技能或用户的指令）——模型不会自行发现该名称。
+- 工具媒体：统一包的桌面部分可以绘制其自身工具产生的 `MEDIA:` 文件——`area: TOOL_MEDIA_RENDERER_AREA`，`data: { tools: ['my_tool'] /* or 'mcp__myserver__*' */, render: ({ file, toolName, args, result, sessionId, fallback }) => … }`。归属会对照后端的注册表检查（对核心或其他插件工具的认领会遭拒绝）；对不绘制的任何对象返回 `fallback`；`file.resolveUrl()` 在远程后端上有效。无需技能指令——工具继续发出普通的 `MEDIA:` 行。
+- `ctx.storage.get/set/remove` —— 以你的插件为命名空间的持久化。
+- `ctx.files` —— 唯一的文件入口：插件自身的数据文件夹（`'data'`）以及用户通过 `ctx.files.requestFolder()` 授予的文件夹（应用的选择器；在 Capabilities ▸ Plugins 下列出且可撤销）。调用接受文件夹句柄加相对路径（`list`、`stat`、`readText`、`readDataUrl`、`writeText(…, { exclusive })`、`rename`、`trash`），并解析为 `{ ok, … }` / `{ ok: false, error }`；`..`、绝对路径、越界的符号链接以及 Hermes 自身的数据由主进程拒绝。绝不要在插件中调用 `window.hermesDesktop` 的文件方法。
+- `ctx.os` —— 经过整理的 OS 入口，归属到你的插件：`ctx.os.notify({ title, body?, silent?, icon?, activate?, onActivate?, actions? })` 发送原生 OS 通知。仅在用户离开 Hermes 时触发（应用内提示请用 `host.notify`）；受 Settings ▸ Notifications ▸ "Plugin notifications" 门控，并按插件限流——请将其保留给真正值得注意的事件。`activate` 接受插件深链（`hermes://index-network/intent/1`）、哈希路径（`/index-network/intent/1`）或 `{ path, params }`——与 OS 深链使用同一解析器。动作按钮可自行设置 `activate` 或一个 `onAction` 回调（仅渲染进程；跨 IPC 的只有动作 id）。`ctx.os.openExternal(url)`、`ctx.os.revealPath(path)` 与 `ctx.os.writeClipboard(text)` 在能力不可用时解析为 `false`（永不抛出）。
+- `ctx.pet.say(text, { id?, tone?: 'info'|'wait'|'error', ttlMs? })` —— 在核心宠物的气泡中显示一行简短纯文本（窗口内与弹出模式均可），并标注你的插件名；返回一个释放函数。上限 120 字符，TTL 默认 6 秒（1–30 秒），相同的 `id` 会替换，有限流，卸载时清除；核心的错误 / 等待状态优先；没有可见宠物时（`ctx.pet.visible`）不显示。`ctx.pet.clear(id?)`。绝不要自行在 DOM 中定位宠物画布或将其叠加。
+- `ctx.runAction('view.showBrowser')` —— 通过与其快捷键 / 面板条目相同的处理器运行内建应用动作，因此被重新绑定的快捷键不会破坏它；返回 `{ ok: true }` 或 `{ ok: false, reason: 'unknown'|'denied'|'unavailable', error }`（永不抛出）。仅限视图 / 导航动作；`ctx.listActions()` 会列出它们（`PluginAppActionId` / `PLUGIN_APP_ACTIONS`）。绝不要派发合成的 `KeyboardEvent` 来触发应用快捷键。
+- `ctx.i18n.register({ en, ja, ... }, { redesign? })` —— 交付你自己的语言包，作用域限于你的插件（绝不要编辑核心 `en.ts`）。值为字面字符串或插值函数；嵌套树用点路径寻址。在组件中用 `usePluginI18n(id)` 响应式读取，它返回 `t('key', ...args)`（在语言或外壳切换时重新渲染），或在处理器 / 存储中通过 `ctx.i18n.t` 读取。解析顺序遵循应用当前语言，其次你的 `en`，最后是原始键名。如果你的文案提到 bots/profiles/gateways/cron 任务，请传入 `{ redesign: { en: {...only the reworded keys} } }`：改版外壳在那里读取 Agents/Machines/Routines，经典外壳读取你的语言包。
+- `ctx.i18n.registerAppLocale('pl', { endonym: 'Polski', rtl?, translations })` —— 语言包：为整个应用新增或扩展一种语言。`translations` 是应用目录的部分内容（嵌套，或像 `pl.desktop.yaml` 那样的扁平点键）；缺失的键回退到随附目录再回退到英文；英文为函数之处若给出字符串，则使用位置占位符 `{0}`/`{1}`。卸载时丢弃。键集合：`locales/_keys.desktop.json`（`pnpm run i18n:keys`）。注册永不改变 `display.language`。`host.i18n.registerAppLocale` 是无 ctx 的孪生接口（返回释放函数）；`host.i18n.languageOptions()` 列出随附 ∪ 已注册 ∪ 后端语言。
+- 数据：`useQuery`/`useMutation`/`useQueryClient`/`queryClient`（应用唯一的 React Query 客户端——像核心那样使用缓存、去重、`refetchInterval`、失效；绝不要手写轮询循环），外加用于插件本地状态的 `atom`/`computed`。
+- 后端：若插件提供 Python 的 `plugin_api.py`（位于 `~/.hermes/plugins/<id>/dashboard/`，清单为 `"api": "plugin_api.py"`），用 `ctx.rest('/path', { method?, body?, timeoutMs? })` 访问它，其实时孪生为 `ctx.socket('/events', onMessage)`——二者按构造即限定在 `/api/plugins/<id>`（路径穿越会被拒绝）。`ctx.socket` 在 OAuth 远程上是**空操作**，因此务必保留轮询回退。只有在 `config.yaml` 中插件位于 `plugins.enabled` 时才会导入 Python 后端（与应用内的启用开关分开）。对于 gateway 范围的数据，请改用 `host.request` / `host.onEvent`。
+- `Contribute`（挂载作用域）：在组件内渲染 `jsx(Contribute, { area, id, children })`，使页面拥有的界面元素（例如 `TITLEBAR_AREAS.center` 中的标题栏控件）随页面卸载而离开——`ctx.register` 用于永久性贡献。
+- 默认导出上的 `defaultEnabled: false` 交付一个需主动启用的插件：它在 Settings → Plugins 中列出，在用户将其打开之前保持关闭。
+- 用户在 Settings → Plugins 中管理插件（实时启用 / 禁用、打开文件夹）。被禁用的插件在重启后仍保持禁用——不要与之对抗；是用户关掉了你。
+- UI：应用的设计语言，可直接导入——`Button`、`Input`、`Textarea`、`Select*`、`Switch`、`Checkbox`、`SegmentedControl`、`Tabs*`、`Dialog*`、`ConfirmDialog`、`DropdownMenu*`、`ContextMenu*`、`Popover*`、`Tip`/`Tooltip*`、`Badge`、`Kbd`/`KbdGroup`、`SearchField`、`ScrollArea`、`Separator`、`Skeleton`、`GlyphSpinner`、`EmptyState`、`ErrorState`、`CopyButton`、`StatusDot`、`LogView`、`Codicon`、`DecodeText`，外加 `cn` 与 `icons.*`。优先使用这些而非手写元素，使插件看起来原生；用主题变量设置样式，绝不用硬编码颜色。
 
-## 操作步骤（Procedure）
+## 两种外壳
 
-1. 选择一个简短的 kebab-case `id`；文件夹名必须与之一致。
-2. 从 `templates/plugin.js` 开始；保持默认导出的结构
-   （`{ id, name, register(ctx) }`）。
-3. 对于面板，注册 `area: 'panes'` 并提供 `placement` 提示和返回组件的
-   `render`——应用会自动将其放入合适的区域；之后用户可以把它拖到任何位置。
-4. 用 `host.request` 获取数据和 / 或用 `host.onEvent` 订阅；
-   轮询间隔绝不要快于几秒。
-5. 用文件工具写入文件，然后请用户从 ⌘K 运行
-   **Reload desktop plugins**。
+应用渲染两种外壳之一：**经典** 与 **改版**（默认；Settings → Appearance → Redesigned interface 可切换）。相同的贡献区域在两者中都可用；变化的是它们显示的位置：
 
-## 陷阱（Pitfalls）
+- 侧边栏导航行（`SIDEBAR_NAV_AREA`）在经典中为导航行，在改版的 60px 轨道上为按钮（图标 = 你的 `codicon`，提示 = 你的 `label`；在你的路由及其子路由时点亮）。`SIDEBAR_NAV_PREFS_AREA` 的隐藏 / 排序对两者都生效；在轨道上，Chats、Agents 与 Settings 永不移动。
+- 会话行装饰在两者中都会渲染；在改版中它们位于该行唯一按钮的内部（前置项在标题之前，后置项在时间之前）——请保持它们非交互，或在点击时调用 `stopPropagation()`。
+- `sidebar.profileGroup.header` 在经典中渲染于 profile 分组顶部，在改版侧边栏中渲染于各智能体标题之下。
+- 在经典中，当覆盖页面（设置、Agents、…）打开时标题栏槽位会卸载，这一直如此；在改版中这些是日常去向，因此它们保持挂载，仅被隐藏。
+- 可折叠面板在经典中于 640px 以下离开网格，在改版中于 1024px 以下变为 sheet（保持其声明的宽度）。`host.state.viewport.narrow` 在两种外壳中都在 640px 以下为 `true`。
+- 插件页面：两种外壳中页面都获得具有确定高度的块级盒——用 `h-full` 而非 `flex-1` 设定根元素尺寸。
+- 改版中当前受限：状态栏项（没有状态条；它们仅出现在轨道的 System 弹出层中，且需 Advanced mode），以及针对经典标记编写的主题 CSS。`ctx.runAction('view.toggleStatusbar')` 在那里返回 `{ ok: false, reason: 'unavailable' }`。
+- Capabilities → Plugins：一个开关在两种外壳中同时启用某个包的桌面部分与智能体部分；在改版中，单个智能体自身的设置可为该智能体关闭它的那一部分。
 
-- **绝不要**硬编码颜色或背景（`#000`、`black`、`rgb(...)`）。面板已经位于
-  应用的编辑器背景上——不要动背景，其他一切都使用主题变量：
-  `var(--ui-text-secondary)`、`var(--ui-text-quaternary)`、
-  `var(--ui-stroke-secondary)`、`var(--ui-accent)`。对于画布绘制，用
-  `getComputedStyle(canvas).getPropertyValue('--ui-accent')` 解析一次即可。
-- 只引用已导入的内容——忘记导入的组件（例如 `StatusDot`）会在渲染时产生
-  ReferenceError。仔细检查 `jsx()` 调用中的每个标识符都出现在导入行中。
-- 画布面板**必须**用 `ResizeObserver` 跟踪容器并重新设置画布尺寸
-  （width/height 属性，而不仅是 CSS）——面板会不断改变大小（拖动分隔条、
-  切换布局）；只在挂载时设置尺寸会留下空白或导致缩放模糊。
-- JSX 语法无法解析——文件以未编译形式加载。请使用 `react/jsx-runtime` 中的
-  `jsx('div', { children: ... })`。
-- 除了 `@hermes/plugin-sdk`、`react` 和 `react/jsx-runtime`，不要导入任何
-  其他内容；其他说明符无法解析。
-- 处理函数必须以命令式方式读取状态（`$atom.get()`），绝不能从渲染闭包中
-  读取——否则快速事件会看到过期值。
-- 保持组件小巧；只在渲染该值的叶子组件中订阅（`useValue`）。
+## 步骤
 
-## 验证（Verification）
+1. 选一个简短的 kebab-case `id`；文件夹名必须与之匹配。
+2. 从 `templates/plugin.js` 开始；保持默认导出的形状（`{ id, name, register(ctx) }`）。
+3. 对于面板，注册 `area: 'panes'` 并给出 `placement` 提示以及返回你的组件的 `render`——应用会自动将其放入合理的区域；此后用户可把它拖到任意位置。
+4. 用 `host.request` 获取数据，和/或通过 `host.onEvent` 订阅；轮询频率绝不要快于几秒。
+5. 用你的文件工具写入文件，然后请用户从 ⌘K 运行 **Reload desktop plugins**。
 
-- 运行 **Reload desktop plugins** 后，插件的 UI 会出现。
-- 不出现错误 toast（“Plugin <name> failed to load”）；如果出现，消息会指出
-  失败原因——修复并重新加载。
-- 对于面板：新区域可见，并且像任何核心面板一样可以拖动。
+## 常见陷阱
+
+- 绝不要硬编码颜色或背景（`#000`、`black`、`rgb(...)`）。面板本就位于应用的编辑器背景之上——不要改动背景，其余一切使用主题变量：`var(--ui-text-secondary)`、`var(--ui-text-quaternary)`、`var(--ui-stroke-secondary)`、`var(--ui-accent)`。画布绘制时，用 `getComputedStyle(canvas).getPropertyValue('--ui-accent')` 一次性解析它们。
+- 只引用你已导入的对象——忘记导入的组件（例如 `StatusDot`）在渲染时是 ReferenceError。逐一复核 `jsx()` 调用中的每个标识符都出现在导入行中。
+- 画布面板必须用 `ResizeObserver` 跟踪其容器并调整画布尺寸（width/height 属性，而不仅是 CSS）——面板会不断改变尺寸（拖动分隔条、切换布局）；仅在挂载时计算尺寸会留下空白或造成模糊缩放。
+- JSX 语法无法解析——该文件在未编译状态下加载。使用来自 `react/jsx-runtime` 的 `jsx('div', { children: ... })`。
+- 除 `@hermes/plugin-sdk`、`react` 与 `react/jsx-runtime` 之外不要导入任何东西；其他说明符无法解析。
+- 处理器必须命令式地读取状态（`$atom.get()`），绝不要从渲染闭包读取——否则快速事件会看到陈旧的值。
+- 保持组件小；只在渲染该值的叶子组件中订阅（`useValue`）。
+
+## 验证
+
+- 在 **Reload desktop plugins** 之后，插件的 UI 出现。
+- 未出现错误提示（"Plugin <name> failed to load"）；若出现，该消息会指明失败原因——修正后重新加载。
+- 面板：新区域可见，且像任何核心面板一样可拖动。

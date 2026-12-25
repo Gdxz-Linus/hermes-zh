@@ -1,100 +1,116 @@
 ---
 name: codebase-inspection
-description: "代码仓库规模分析与多语言代码统计：统计代码行数（LOC）、注释率、空行与多语言分布。"
-version: 1.2.0
+description: "用于借助 pygount 检查代码库的代码行数、语言构成与比例时。"
+version: 1.0.0
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos, windows]
 metadata:
   hermes:
-    tags: [代码统计, LOC, 代码行数, 语言分布, 代码度量, pygount]
-    category: software-development
-    related_skills: [code-audit, requesting-code-review, github]
+    tags: [LOC, Code Analysis, pygount, Codebase, Metrics, Repository]
+    related_skills: [github]
+prerequisites:
+  commands: [pygount]
 ---
 
-# 代码仓库规模分析与代码统计技能（Codebase Inspection）
+# 使用 pygount 检查代码库
 
-## 概述
-
-使用 Python 原生统计引擎 `pygount`，对工程代码仓库开展全方位的代码规模统计与结构分析。精确统计有效可执行代码行数（SLOC）、注释行数、空行数、文档占比以及多编程语言构成比例，为项目代码审计、架构重构评估与工作量测算提供客观数据支撑。
-
-**核心红线**：
-```
-执行统计时必须显式排除依赖项与构建输出目录
-```
-严禁无过滤全局扫描整个磁盘目录，否则扫描引擎会深入遍历 `node_modules`、`target`、`.venv`、`.git` 等海量第三方缓存文件，导致耗时过长甚至系统停止响应。
+使用 `pygount` 分析仓库的代码行数、语言构成、文件数量与代码对注释的比例。
 
 ## 适用场景
 
-- “统计一下这个项目总共有多少行代码，各语言占比如何”
-- “排查项目的代码注释率与文档完整度”
-- 在实施大版本重构或审计前，建立代码资产与文件规模基线
-- 识别仓库中是否存在非预期的大型第三方复制文件（Vendored Code）
+- 用户询问 LOC（代码行数）统计
+- 用户需要仓库的语言构成
+- 用户询问代码库规模或组成
+- 用户需要代码对注释的比例
+- 一般性的「这个仓库有多大」类问题
 
----
-
-## 一、 快速汇总统计（标准用法）
-
-进入项目根目录，调用带有依赖排除参数的命令进行语言构成汇总：
+## 前置条件
 
 ```bash
+pip install --break-system-packages pygount 2>/dev/null || pip install pygount
+```
+
+## 1. 基础汇总（最常用）
+
+获取完整的语言构成，包含文件数、代码行与注释行：
+
+```bash
+cd /path/to/repo
 pygount --format=summary \
-  --folders-to-skip=".git,node_modules,venv,.venv,__pycache__,.cache,dist,build,target,.next,vendor,third_party" \
+  --folders-to-skip=".git,node_modules,venv,.venv,__pycache__,.cache,dist,build,.next,.tox,.eggs,*.egg-info" \
   .
 ```
 
-### 必须排除的常见目录清单：
-- **通用底层目录**：`.git`、`.svn`、`.idea`、`.vscode`
-- **Rust 项目**：`target`
-- **Python 项目**：`venv`、`.venv`、`__pycache__`、`.mypy_cache`、`dist`、`build`
-- **前端项目**：`node_modules`、`.next`、`dist`、`.turbo`、`coverage`
-- **内嵌第三方依赖**：`vendor`、`third_party`
+**重要：** 始终使用 `--folders-to-skip` 排除依赖/构建目录，否则 pygount 会爬取这些目录，耗时极长或挂起。
 
----
+## 2. 常见目录排除项
 
-## 二、 专项与高级统计模式
+按项目类型调整：
 
-### 1. 过滤单一指定编程语言
 ```bash
-# 仅统计 Rust 语言源文件
-pygount --suffix=rs --format=summary .
+# Python projects
+--folders-to-skip=".git,venv,.venv,__pycache__,.cache,dist,build,.tox,.eggs,.mypy_cache"
 
-# 同时统计 C、C++ 与头文件规模
-pygount --suffix=c,cpp,cc,h,hpp --format=summary .
+# JavaScript/TypeScript projects
+--folders-to-skip=".git,node_modules,dist,build,.next,.cache,.turbo,coverage"
+
+# General catch-all
+--folders-to-skip=".git,node_modules,venv,.venv,__pycache__,.cache,dist,build,.next,.tox,vendor,third_party"
 ```
 
-### 2. 导出逐文件详细明细并排序
-按有效代码行数从高到低排序，快速识别系统中最庞大、最复杂的源文件：
+## 3. 按特定语言过滤
+
 ```bash
-pygount --folders-to-skip=".git,node_modules,target,venv" . | sort -t$'\t' -k1 -nr | head -25
+# Only count Python files
+pygount --suffix=py --format=summary .
+
+# Only count Python and YAML
+pygount --suffix=py,yaml,yml --format=summary .
 ```
 
-### 3. 结构化 JSON 输出（供脚本自动化解析）
+## 4. 逐文件的详细输出
+
 ```bash
-pygount --format=json \
-  --folders-to-skip=".git,node_modules,target,venv" \
-  . > codebase_metrics.json
+# Default format shows per-file breakdown
+pygount --folders-to-skip=".git,node_modules,venv" .
+
+# Sort by code lines (pipe through sort)
+pygount --folders-to-skip=".git,node_modules,venv" . | sort -t$'\t' -k1 -nr | head -20
 ```
 
----
+## 5. 输出格式
 
-## 三、 统计结果指标解读标准
+```bash
+# Summary table (default recommendation)
+pygount --format=summary .
 
-汇总报表中各列的物理含义与健康参考标准：
+# JSON output for programmatic use
+pygount --format=json .
 
-| 指标列名 | 物理含义 | 参考标准与分析说明 |
-| :--- | :--- | :--- |
-| **Language** | 检测到的编程语言种类 | 用于识别项目技术栈纯度与多语言混合程度。 |
-| **Files** | 该语言包含的源文件总数量 | 辅助评估模块拆分粒度是否适中。 |
-| **Code** | **有效可执行代码行数（SLOC）** | 排除纯注释与空行后的真实业务逻辑规模，是测算工作量与缺陷密度的核心依据。 |
-| **Comment** | 注释行数 | 结合 Code 计算注释率（建议保持在 15% 至 30% 之间）。 |
-| **Empty** | 空行数 | 占总行数比例（通常在 15%~20% 为合理留白）。 |
-| **Ratio** | 代码与注释比例 | 注释占比过低（$<5\%$）意味着维护成本高，过高（$>50\%$）需排查是否有大量大段废弃代码被注释。 |
+# Pipe-friendly: Language, file count, code, docs, empty, string
+pygount --format=summary . 2>/dev/null
+```
 
----
+## 6. 结果解读
 
-## 四、 自检核对清单
+汇总表的各列：
+- **Language** —— 检出的编程语言
+- **Files** —— 该语言的文件数量
+- **Code** —— 实际代码行数（可执行/声明式）
+- **Comment** —— 注释或文档行
+- **%** —— 占总量的百分比
 
-- [ ] 是否显式配置了 `--folders-to-skip` 排除第三方依赖与构建产物目录？
-- [ ] 统计结论是否给出了总有效代码行数（SLOC）与主要语言占比确切数字？
-- [ ] 是否指出了单文件行数过大（如单文件超过 1000 行）的异常核心模块？
+特殊的伪语言：
+- `__empty__` —— 空文件
+- `__binary__` —— 二进制文件（图像、编译产物等）
+- `__generated__` —— 自动生成的文件（启发式检出）
+- `__duplicate__` —— 内容相同的文件
+- `__unknown__` —— 未识别的文件类型
+
+## 易错点
+
+1. **始终排除 .git、node_modules、venv** —— 若不使用 `--folders-to-skip`，pygount 会爬取所有内容，在大型依赖树上可能耗时数分钟或挂起。
+2. **Markdown 显示 0 代码行** —— pygount 将所有 Markdown 内容归类为注释而非代码。这是预期行为。
+3. **JSON 文件显示偏低的代码计数** —— pygount 可能保守地统计 JSON 行。若需准确的 JSON 行数，直接使用 `wc -l`。
+4. **大型单体仓库** —— 对超大型仓库，考虑使用 `--suffix` 指定特定语言，而非扫描全部内容。

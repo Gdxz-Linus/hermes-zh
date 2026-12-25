@@ -156,59 +156,6 @@ COPY failed: file not found in build context
 
 ---
 
-## Rust CI: cross-platform-only errors on a Windows dev box
-
-A Windows dev machine is blind to a whole class of Rust CI failures. Before
-pushing, reproduce the CI checks per platform:
-
-- **cfg(unix)/cfg(not(windows)) blocks never compile on Windows** — errors
-  inside them (bad variable names, wrong libc types) surface only on Linux/
-  macOS runners. Run `cargo check` (and `cargo check --tests`) inside WSL
-  with `RUSTFLAGS='-D warnings'` before pushing; that is the same gate a
-  `-D warnings` CI compatibility job applies. `cargo clippy` alone does NOT
-  compile test code (`#[cfg(test)]`) or non-default platform code — it is
-  not a substitute for the WSL check.
-- **libc signatures differ per target**: the same libc function can take
-  `size_t` (usize) on Linux and `c_int` (i32) on Apple/BSD — pass the length
-  argument through a `#[cfg(target_vendor = "apple")]` conversion instead
-  of a raw `buf.len()`.
-- **Platform-named bindings must not be renamed by automated fixes**: when
-  `cargo clippy --fix` renames underscore-prefixed variables, check whether
-  a `cfg(unix)` block references the un-prefixed name — the rename compiles
-  on Windows (block excluded) and breaks every Unix target. After any
-  `--fix` run, diff-review EVERY file it touched, not just the intended one;
-  `--fix` also moves items across module boundaries (e.g. relocating a
-  function *into* a platform-specific cfg branch — compiles on that
-  platform, breaks the others) and can drop attributes (e.g. replacing
-  `#[tokio::test]` with an `#[allow]`, silently removing the test from the
-  suite). Verify the test count did not drop after `--fix`
-  (`cargo test -- --list | grep -c ': test'`).
-- **CI 'debug session' steps (upterm/tmate) fail for their own reason**:
-  they need SSH keys registered on the actor's GitHub profile; their error
-  is unrelated to the real test failure — read the actual Test step log.
-- **Rustc warnings surface only when test code compiles**: `cargo clippy`
-  (without `--tests`) does not compile `#[cfg(test)]` code, so unused
-  imports, collapsible ifs, and doc-comment lints inside test modules pass
-  locally and fail CI's test job. Run `cargo clippy --tests` and
-  `cargo check --tests` before pushing when CI compiles tests.
-- **Debugging-session helper steps mask the real failure**: a job whose
-  failing step is a post-mortem debug shell (upterm/tmate) failed for its
-  own reason (e.g. the actor's GitHub profile has no SSH keys); the real
-  failure is in the step that triggered the `on: failure` path — always read
-  that step's log, not the debug step's.
-- **Deprecated std/core APIs fail every `-D warnings` target at once**:
-  when several unrelated-platform jobs fail with the SAME error, suspect a
-  toolchain-wide change (renamed/deprecated API), not a platform bug —
-  e.g. `AtomicU32::fetch_update` → `try_update`. Fix at the call site in
-  vendored copies too; a deprecation in one vendored crate fails every
-  compatibility job that compiles it.
-- **Failure-matrix shape identifies the cause**: all Unix targets fail +
-  Windows passes → `cfg(unix)` code; Windows passes test but Unix fails
-  test AND compatibility → same; ONE platform fails → per-target libc/API
-  signature difference; ALL targets fail with the same error → toolchain
-  deprecation or a cross-platform code change. Match the shape before
-  reading logs line by line.
-
 ## Auto-Fix Decision Tree
 
 ```

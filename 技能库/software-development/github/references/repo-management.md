@@ -346,36 +346,6 @@ Note: For secrets, `gh secret set` is dramatically simpler. If setting secrets i
 
 ## 8. Releases
 
-### Release versioning with an auto-bump workflow
-
-If the repo uses a version-bump workflow (version.yml / release-please /
-cargo-release style: manual `workflow_dispatch` trigger, increments the manifest
-version by one, tags, builds, publishes the Release), the version number in the
-manifest is OWNED by that workflow:
-
-- **Never hand-edit the manifest version to the next release number.** The
-  workflow increments from whatever is committed — if you pre-bump the manifest,
-  the workflow bumps AGAIN and skips a version (manifest at 1.0.4 + workflow bump
-  → v1.0.5, and v1.0.4 never exists). The manifest must always read the latest
-  published version.
-- Before triggering a bump, verify the manifest on the default branch matches the
-  latest published tag; if it does not, reconcile (`git pull --rebase`) and surface
-  the mismatch to the user instead of bumping.
-- A published Release with a wrong version cannot be cleanly undone: deleting it
-  breaks public download links. Prefer accepting the published version and fixing
-  forward (release notes, next bump) over deleting the tag.
-- **Release-note counts must be verified against the code, not against internal
-  ledgers.** When release notes state a fixed-issue count, spot-check it by
-  grepping the previous release tag for the fix's identifying symbol
-  (`git show <prev-tag>:<file> | grep -c <symbol>`); a ledger can wrongly
-  attribute fixes to an earlier release (e.g. "already fixed in the previous
-  version" when they were not), and the published count then understates the
-  release. Verify before publishing; correcting the notes after publishing
-  requires a manual edit of the Release page — the body was copied at publish
-  time and does not track the repo file.
-
-### Creating releases
-
 **With gh:**
 
 ```bash
@@ -521,20 +491,13 @@ for g in json.load(sys.stdin):
 ## Quick Reference Table
 
 | Action | gh | git + curl |
-|--------|-----|------------|
+|--------|-----|-----------|
 | Clone | `gh repo clone o/r` | `git clone https://github.com/o/r.git` |
 | Create repo | `gh repo create name --public` | `curl POST /user/repos` |
 | Fork | `gh repo fork o/r --clone` | `curl POST /repos/o/r/forks` + `git clone` |
 | Repo info | `gh repo view o/r` | `curl GET /repos/o/r` |
 | Edit settings | `gh repo edit --...` | `curl PATCH /repos/o/r` |
 | Create release | `gh release create v1.0` | `curl POST /repos/o/r/releases` |
-| List releases (no auth, public repo) | — | `curl -x $PROXY https://api.github.com/repos/o/r/releases` |
 | List workflows | `gh workflow list` | `curl GET /repos/o/r/actions/workflows` |
 | Rerun CI | `gh run rerun ID` | `curl POST /repos/o/r/actions/runs/ID/rerun` |
 | Set secret | `gh secret set KEY` | `curl PUT /repos/o/r/actions/secrets/KEY` (+ encryption) |
-
-If `gh` is not installed, the GitHub REST API works unauthenticated for
-read-only queries on public repos (releases, tags, workflow runs) — route
-through the user's local HTTP proxy when direct access is blocked, and save
-the JSON to a file before parsing (piping long JSON through inline
-`python -c` list comprehensions mangles quoting and fails).

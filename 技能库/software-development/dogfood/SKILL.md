@@ -1,94 +1,171 @@
 ---
 name: dogfood
-description: "用于对 Web 应用程序开展系统性探索性功能测试（QA），捕获界面交互缺陷并生成证据报告。"
-version: 1.1.0
-author: Hermes Agent
+description: "用于对 Web 应用执行探索式 QA 测试时：定位缺陷、采集证据、输出报告。"
+version: 1.0.0
+author: Teknium (teknium1), Hermes Agent
 license: MIT
 platforms: [linux, macos, windows]
 metadata:
   hermes:
-    tags: [功能测试, 探索性qa, 缺陷复现, 浏览器驱动, 控制台错误, 质量保证]
-    category: software-development
-    related_skills: [runtime-verification, code-audit, sdlc-review]
+    tags: [qa, testing, browser, web, dogfood]
+    related_skills: []
 ---
 
-# Web 应用探索性测试与缺陷取证指南（Dogfood QA）
+# Dogfood：Web 应用系统性 QA 测试
 
 ## 概述
 
-规范使用浏览器自动化工具对 Web 应用程序进行系统性探索性质量保证测试（QA Testing）的标准流程。模拟终端用户的真实操作路径，主动探查界面死链、交互异常、表单校验疏漏与前端未捕获异常，并生成包含复现步骤、控制台日志与关键截图的结构化缺陷报告。
+本技能指导你使用 `browser_exec` 对 Web 应用执行系统性的探索式 QA 测试。你将导航应用、与页面元素交互、采集问题证据，并产出结构化的缺陷报告。
 
-## 适用场景
+## 前置条件
 
-- “对新部署的 Web 服务做一次完整的功能巡检与冒烟测试”
-- “模拟用户登录、加入购物车、结算的全链路交互，排查是否存在页面停止响应的问题”
-- “测试表单在极端非法字符与超长输入下的容错表现”
+- 必须启用 `browser` 工具集（`browser_exec`）。`browser_exec` 运行 Python 并预导入辅助函数（`new_tab`、`goto_url`、`wait_for_load`、`page_info`、`js`、`fill_input`、`click_at_xy`、`capture_screenshot`、`cdp`）；浏览器状态在多次调用之间保持，Python 变量不保持。
+- 来自用户的目标 URL 与测试范围
 
----
+## 输入
 
-## 一、 探索性测试五阶段标准工作流程
+用户提供：
+1. **目标 URL**——测试的入口点
+2. **范围**——需要重点关注的区域／功能（或“整站”以执行全面测试）
+3. **输出目录**（可选）——用于保存截图与报告的目录（默认：`./dogfood-output`）
 
-```
-第一阶段：范围规划（确定测试入口、核心链路与证据存储路径）
-  ↓
-第二阶段：深度探索（页面加载、DOM 解析、控制台静默异常捕获、交互操作触发）
-  ↓
-第三阶段：确凿取证（捕获完整堆栈、网络状态码与界面报错截图）
-  ↓
-第四阶段：定级分类（依据业务影响严重程度划分为 P0 至 P3）
-  ↓
-第五阶段：报告交付（输出结构化缺陷分析与修改建议表）
-```
+## 工作流程
 
----
+按以下五阶段系统性流程执行：
 
-## 二、 各阶段详细操作标准
+### 阶段 1：规划
 
-### 1. 第一阶段：范围规划
-- 明确测试根路径（如 `http://localhost:3000` 或外部测试域名）；
-- 梳理需要覆盖的核心业务矩阵：
-  - 核心展示区（主页、导航条、侧边栏、页脚链接）；
-  - 关键操作主链路（注册、鉴权登录、核心表单提交、数据筛选）；
-  - 边界异常状态（空数据状态提示、404 页面、无权限访问提示）。
+1. 创建输出目录结构：
+   ```
+   {output_dir}/
+   ├── screenshots/       # Evidence screenshots
+   └── report.md          # Final report (generated in Phase 5)
+   ```
+2. 根据用户输入确定测试范围。
+3. 通过规划要测试的页面与功能，构建粗略的站点地图：
+   - 落地页／首页
+   - 导航链接（页头、页脚、侧边栏）
+   - 关键用户流程（注册、登录、搜索、结算等）
+   - 表单与交互元素
+   - 边界情形（空状态、错误页面、404）
 
-### 2. 第二阶段：深度探索与异常捕获
-对链路中的每一个关键页面与核心组件执行如下标准动作：
-1. **页面导航与加载确认**：驱动浏览器打开目标 URL，等待网络空闲与 DOM 树构建完成；
-2. **DOM 结构与元素提取**：获取当前页面的交互组件清单（输入框、操作按钮、下拉选择框）；
-3. **控制台静默报错排查（高价值项）**：
-   - 每次页面跳转后与每次关键交互动作后，必须主动调取浏览器控制台输出；
-   - 界面看似正常但控制台抛出 `TypeError: Cannot read properties of undefined`、`Uncaught Promise Rejection` 等隐蔽错误属于高危技术隐患，必须全量记录；
-4. **表单极值与边界探索**：
-   - 测试必填项校验：直接留空提交，检查是否有明确友好的红字提示；
-   - 测试非法格式输入：如邮箱字段输入中文、电话字段输入特殊符号；
-   - 测试极端长度输入：输入超长字符串（1000 字符以上），检查排版是否发生文字溢出破坏布局。
+### 阶段 2：探索
 
-### 3. 第三阶段：确凿取证
-每当发现任何功能异常或样式崩塌时，严禁使用模糊语言定性，必须收集三项硬证据：
-1. **精准操作路径**：记录从哪个页面、点击了哪个具体组件（标注按钮文字或选择器）触发；
-2. **控制台与网络层证据**：记录完整的异常调用堆栈与失败的接口响应状态码（如 500 Internal Server Error）；
-3. **现场截图存证**：截取当前界面的异常画面并保存至报告目录。
+将每一步的动作合并到一次 `browser_exec` 调用中。针对计划中的每个页面或功能：
 
-### 4. 第四阶段：缺陷定级标准
+1. **在已安装控制台钩子的状态下导航。** 在导航之前于标签页上注册钩子，使页面加载期间抛出的错误也被捕获：
+   ```python
+   # Open page with console-error capture
+   HOOK = """window.__qa_errors = [];
+   const _e = console.error;
+   console.error = (...a) => { window.__qa_errors.push(a.map(String).join(' ')); _e(...a); };
+   addEventListener('error', e => window.__qa_errors.push('uncaught: ' + e.message));
+   addEventListener('unhandledrejection', e => window.__qa_errors.push('rejection: ' + String(e.reason)));"""
+   new_tab('about:blank')  # first call only: the hook binds to the current tab
+   cdp('Page.addScriptToEvaluateOnNewDocument', source=HOOK)
+   goto_url("https://example.com/page")
+   wait_for_load()
+   print(page_info())
+   print(js('window.__qa_errors || []'))
+   ```
+   在任何后续会发生导航的调用开头重新注册该钩子。静默的 JS 错误是高价值发现。
 
-| 缺陷等级 | 判定标准 | 示例 |
-| :---: | :--- | :--- |
-| **P0（阻断级）** | 核心主流程完全中断，页面停止响应、白屏或数据发生丢失。 | 登录按钮点击无响应，结算页面完全白屏崩塌。 |
-| **P1（严重级）** | 关键功能不可用，且当前没有可替代的临时绕过路径。 | 搜索筛选条件完全失效，分页按钮点击无反应。 |
-| **P2（常规级）** | 次要功能异常，或存在较为繁琐但可行的临时替代手段。 | 控制台存在静默 JS 报错、表单格式错误提示文案不准确。 |
-| **P3（微小级）** | 界面排版错位、文字溢出、缺少暗黑模式适配等纯外观瑕疵。 | 按钮内文字折行、局部边框未居中等排版瑕疵。 |
+2. **读取页面结构**——列出可见的交互元素及其视口中心坐标（需要角色／名称时使用 `cdp('Accessibility.getFullAXTree')` 并在 Python 中过滤）：
+   ```python
+   # List interactive elements
+   print(js("""(() => [...document.querySelectorAll('a,button,input,select,textarea,[role=button]')]
+     .filter(e => e.offsetParent).slice(0, 80).map((e, i) => { const r = e.getBoundingClientRect();
+       return {i, tag: e.tagName, text: (e.innerText || e.value || e.getAttribute('aria-label') || '').trim().slice(0, 60),
+               id: e.id, name: e.name, x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2)}; }))()"""))
+   ```
 
-### 5. 第五阶段：报告结构化交付
-最终交付的报告必须包含：
-- **测试执行概览**：测试覆盖的页面数、执行的交互动作总数、耗时；
-- **缺陷统计矩阵**：按 P0/P1/P2/P3 分布的数量汇总；
-- **缺陷详情明细表**：包含“缺陷标题 + 影响等级 + 复现步骤 + 实际表现 vs 预期表现 + 现场证据 + 建议修复方向”。
+3. **对页面做视觉评估：** 调用 `capture_screenshot()`，检查附加的图像是否存在布局问题、破损元素或无障碍问题。若你的模型无法查看图像，将打印出的路径传给 `vision_analyze`。
 
----
+4. **系统性地测试交互元素：**
+   - 点击按钮与链接：`js("document.querySelector('#submit').click()")`，或使用第 2 步取得的中心坐标调用 `click_at_xy(x, y)`
+   - 填写表单：`fill_input('input[name=email]', 'test input')`
+   - 测试键盘导航：`cdp('Input.dispatchKeyEvent', type='keyDown', key='Tab', code='Tab', windowsVirtualKeyCode=9)`，随后发送匹配的 `keyUp`，再用 `js('document.activeElement.outerHTML.slice(0, 200)')` 确认焦点落点；`key='Enter'`、`code='Enter'`、`windowsVirtualKeyCode=13` 同理
+   - 滚动内容：`js('window.scrollBy(0, 800)')`
+   - 后退：`js('history.back()')`，随后 `wait_for_load()`
+   - 用无效输入测试表单校验
+   - 测试空提交
 
-## 三、 自检核对清单
+5. **每次交互之后**，在同一次调用中检查：
+   - 控制台错误：`print(js('window.__qa_errors || []'))`
+   - 视觉变化：`capture_screenshot()` 并与前一张对比
+   - 预期行为与实际行为（`page_info()`，或用 `js()` 读取相关元素）
 
-- [ ] 是否覆盖了核心主流程以及表单空值、极值等边界场景？
-- [ ] 每次交互后是否主动读取了浏览器的控制台报错信息？
-- [ ] 发现缺陷时是否记录了完整的复现路径并保存了具体证据？
-- [ ] 缺陷等级评定是否依据对业务流程的实际阻断程度客观划分？
+### 阶段 3：采集证据
+
+对发现的每个问题：
+
+1. **截图**以展示该问题：`capture_screenshot()` 会打印保存路径。将其复制到 `{output_dir}/screenshots/` 下并赋予描述性名称（例如 `issue-03-broken-login.png`）——报告中你将引用该文件。
+
+2. **记录细节**：
+   - 问题出现的 URL
+   - 复现步骤
+   - 预期行为
+   - 实际行为
+   - 控制台错误（若有）
+   - 截图路径
+
+3. **对问题分类**，使用问题分类法（见 `references/issue-taxonomy.md`）：
+   - 严重程度：Critical / High / Medium / Low
+   - 类别：Functional / Visual / Accessibility / Console / UX / Content
+
+### 阶段 4：归类
+
+1. 复查所有已采集的问题。
+2. 去重——合并同一缺陷在不同位置表现出的问题。
+3. 为每个问题确定最终的严重程度与类别。
+4. 按严重程度排序（Critical 优先，其后 High、Medium、Low）。
+5. 按严重程度与类别统计问题数量，用于执行摘要。
+
+### 阶段 5：报告
+
+使用 `templates/dogfood-report-template.md` 处的模板生成最终报告。
+
+报告必须包含：
+1. **执行摘要**：问题总数、按严重程度的分项统计与测试范围
+2. **逐问题章节**，包含：
+   - 问题编号与标题
+   - 严重程度与类别标记
+   - 观察到该问题的 URL
+   - 问题描述
+   - 复现步骤
+   - 预期行为与实际行为
+   - 截图引用（内嵌图片使用 `MEDIA:<screenshot_path>`）
+   - 相关控制台错误（若适用）
+3. 所有问题的**汇总表**
+4. **测试说明**——已测试内容、未测试内容、任何阻塞因素
+
+将报告保存到 `{output_dir}/report.md`。
+
+## 工具参考
+
+所有浏览器动作都是 `browser_exec` 调用；以下是上文使用的辅助函数与惯用写法。
+
+| 动作 | `browser_exec` 惯用写法 |
+|------|---------|
+| 前往 URL | 调用一次 `new_tab(url)`（或在注册钩子之前调用 `new_tab('about:blank')`），然后 `goto_url(url)`；随后执行 `wait_for_load()` |
+| 页面状态 | `page_info()` |
+| DOM／无障碍树 | `js(...)` 提取，或在 Python 中过滤 `cdp('Accessibility.getFullAXTree')` |
+| 点击 | `js("document.querySelector(sel).click()")` 或 `click_at_xy(x, y)` |
+| 向输入框输入 | `fill_input(selector, text)` |
+| 滚动 | `js('window.scrollBy(0, 800)')` |
+| 后退 | `js('history.back()')` |
+| 按键 | `cdp('Input.dispatchKeyEvent', type='keyDown', key=..., code=..., windowsVirtualKeyCode=...)` + `keyUp` |
+| 截图 | `capture_screenshot()`（图像附加在结果中；纯文本模型对路径调用 `vision_analyze`） |
+| JS 控制台错误 | 通过 `cdp('Page.addScriptToEvaluateOnNewDocument', source=HOOK)` 安装钩子，用 `js('window.__qa_errors || []')` 读取 |
+
+## 提示
+
+- **在导航之后与每次重要交互之后，始终读取 `window.__qa_errors`。** 静默的 JS 错误属于价值最高的发现。
+- **将每个子流程合并为一次 `browser_exec` 调用**（导航、等待、提取、动作、检查错误）——往返次数更少，且钩子保持在位。
+- **当你需要推断元素位置，或 DOM 提取结果不明确时，调用 `capture_screenshot()`**；`click_at_xy` 使用元素列表中的中心坐标。
+- **同时使用有效与无效输入进行测试**——表单校验缺陷很常见。
+- **滚动长页面**——折叠线以下的内容可能存在渲染问题。
+- **测试导航流程**——端到端点击贯穿多步流程。
+- **检查响应式行为**，注意截图中可见的任何布局问题。
+- **不要遗漏边界情形**：空状态、超长文本、特殊字符、快速连续点击。
+- 向用户呈报截图时，包含 `MEDIA:<screenshot_path>`，使证据可内嵌查看。
